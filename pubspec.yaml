@@ -35,7 +35,15 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-
+  flutter_bloc: ^9.1.2
+  bloc: ^9.2.2
+  get_it: ^9.3.0
+  equatable: ^3.0.0
+  google_fonts: ^9.0.0
+  intl: ^0.20.3
+  uuid: ^4.6.0
+  talex_bloc_annotations:
+    path: packages/talex_bloc_annotations
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -46,6 +54,11 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  build_runner: ^2.17.1
+  talex_bloc_gen:
+    path: packages/talex_bloc_gen
+  bloc_test: ^10.0.1
+  mocktail: ^1.0.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

@@ -1,0 +1,87 @@
+part of 'board_bloc.dart';
+
+sealed class BoardEvent extends Equatable {
+  const BoardEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+class BoardStarted extends BoardEvent {
+  const BoardStarted();
+}
+
+class BoardPipelinesArrived extends BoardEvent {
+  const BoardPipelinesArrived(this.pipelines, {this.error});
+  final List<Pipeline> pipelines;
+  final String? error;
+
+  @override
+  List<Object?> get props => [pipelines, error];
+}
+
+class BoardOpportunitiesArrived extends BoardEvent {
+  const BoardOpportunitiesArrived(this.pipelineId, this.opportunities);
+  final String pipelineId;
+  final List<Opportunity> opportunities;
+
+  @override
+  List<Object?> get props => [pipelineId, opportunities];
+}
+
+class BoardPipelineSelected extends BoardEvent {
+  const BoardPipelineSelected(this.pipelineId);
+  final String pipelineId;
+
+  @override
+  List<Object?> get props => [pipelineId];
+}
+
+class BoardSearchChanged extends BoardEvent {
+  const BoardSearchChanged(this.query);
+  final String query;
+
+  @override
+  List<Object?> get props => [query];
+}
+
+class BoardOpportunitySelected extends BoardEvent {
+  const BoardOpportunitySelected(this.opportunityId);
+  final String? opportunityId;
+
+  @override
+  List<Object?> get props => [opportunityId];
+}
+
+class BoardOpportunityMoved extends BoardEvent {
+  const BoardOpportunityMoved({required this.opportunityId, required this.toStageId});
+  final String opportunityId;
+  final String toStageId;
+
+  @override
+  List<Object?> get props => [opportunityId, toStageId];
+}
+
+class BoardOpportunityCreated extends BoardEvent {
+  const BoardOpportunityCreated(this.params);
+  final CreateOpportunityParams params;
+
+  @override
+  List<Object?> get props => [params];
+}
+
+class BoardOpportunitySaved extends BoardEvent {
+  const BoardOpportunitySaved(this.opportunity);
+  final Opportunity opportunity;
+
+  @override
+  List<Object?> get props => [opportunity];
+}
+
+class BoardOpportunityDeleted extends BoardEvent {
+  const BoardOpportunityDeleted(this.opportunityId);
+  final String opportunityId;
+
+  @override
+  List<Object?> get props => [opportunityId];
+}

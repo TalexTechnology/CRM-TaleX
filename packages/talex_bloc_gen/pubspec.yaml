@@ -1,0 +1,12 @@
+name: talex_bloc_gen
+description: Generador .g para estados/eventos de BLoC (map, maybeMap, mapOrNull) sin freezed.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.14.0
+dependencies:
+  analyzer: any
+  build: any
+  source_gen: any
+  talex_bloc_annotations:
+    path: ../talex_bloc_annotations
