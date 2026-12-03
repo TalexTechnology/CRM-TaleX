@@ -1,0 +1,220 @@
+# Todas las lecturas exigen sesión y filtran por membresía del workspace.
+
+# Workspaces del usuario con sesión.
+query MyWorkspaces @auth(level: USER) {
+  workspaceMembers(where: { userId: { eq_expr: "auth.uid" } }, orderBy: { joinedAt: ASC }) {
+    role
+    workspace {
+      id
+      name
+      copPerUsd
+    }
+  }
+}
+
+# Pipelines del workspace con sus etapas en orden y los ids de sus oportunidades.
+query ListPipelines($workspaceId: UUID!) @auth(level: USER) {
+  pipelines(
+    where: {
+      workspaceId: { eq: $workspaceId }
+      workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" } } } }
+    }
+    orderBy: { createdAt: ASC }
+  ) {
+    id
+    name
+    stages_on_pipeline(orderBy: { position: ASC }) {
+      id
+      name
+      position
+      kind
+    }
+    opportunities_on_pipeline {
+      id
+    }
+  }
+}
+
+# Tablero: oportunidades de un pipeline con contacto e historial.
+# SALES solo ve las suyas; OWNER y ADMIN ven todas.
+query ListOpportunities($workspaceId: UUID!, $pipelineId: UUID!) @auth(level: USER) {
+  opportunities(
+    where: {
+      _and: [
+        { workspaceId: { eq: $workspaceId } }
+        { pipelineId: { eq: $pipelineId } }
+        { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" } } } } }
+        { _or: [
+          { ownerId: { eq_expr: "auth.uid" } }
+          { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }
+        ] }
+      ]
+    }
+    orderBy: { stageChangedAt: DESC }
+  ) {
+    ...OpportunityFields
+  }
+}
+
+query GetOpportunity($workspaceId: UUID!, $id: UUID!) @auth(level: USER) {
+  opportunities(
+    where: {
+      _and: [
+        { id: { eq: $id } }
+        { workspaceId: { eq: $workspaceId } }
+        { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" } } } } }
+        { _or: [
+          { ownerId: { eq_expr: "auth.uid" } }
+          { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }
+        ] }
+      ]
+    }
+    limit: 1
+  ) {
+    ...OpportunityFields
+  }
+}
+
+fragment OpportunityFields on Opportunity {
+  id
+  pipelineId
+  stageId
+  value
+  currency
+  scheduledAt
+  notes
+  createdAt
+  stageChangedAt
+  owner {
+    id
+    displayName
+  }
+  contact {
+    id
+    name
+    company
+    phone
+    email
+  }
+  opportunityActivities_on_opportunity(orderBy: { at: DESC }, limit: 100) {
+    at
+    type
+    text
+    automationName
+  }
+}
+
+# Reglas del workspace con sus pasos en orden.
+query ListAutomations($workspaceId: UUID!) @auth(level: USER) {
+  automations(
+    where: {
+      workspaceId: { eq: $workspaceId }
+      workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" } } } }
+    }
+    orderBy: { createdAt: ASC }
+  ) {
+    id
+    name
+    active
+    triggerType
+    triggerPipelineId
+    triggerStageId
+    automationSteps_on_automation(orderBy: { position: ASC }) {
+      id
+      position
+      type
+      waitAmount
+      waitUnit
+      stageId
+      template
+      emailSubject
+      emailBody
+    }
+  }
+}
+
+# Ejecuciones recientes con su bitácora.
+query ListRuns($workspaceId: UUID!, $limit: Int!) @auth(level: USER) {
+  automationRuns(
+    where: {
+      workspaceId: { eq: $workspaceId }
+      workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" } } } }
+      opportunity: {
+        _or: [
+          { ownerId: { eq_expr: "auth.uid" } }
+          { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }
+        ]
+      }
+    }
+    orderBy: { startedAt: DESC }
+    limit: $limit
+  ) {
+    id
+    automationId
+    automationName
+    opportunityId
+    contactName
+    status
+    currentStep
+    depth
+    startedAt
+    resumeAt
+    automationRunLogs_on_run(orderBy: { at: ASC }) {
+      at
+      stepIndex
+      text
+    }
+  }
+}
+
+# ---------- Equipo ----------
+
+# Miembros del workspace (cualquier miembro los ve: sirve para mostrar responsables).
+query ListMembers($workspaceId: UUID!) @auth(level: USER) {
+  workspaceMembers(
+    where: {
+      workspaceId: { eq: $workspaceId }
+      workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" } } } }
+    }
+    orderBy: { joinedAt: ASC }
+  ) {
+    role
+    joinedAt
+    user {
+      id
+      displayName
+      email
+    }
+  }
+}
+
+# Invitaciones pendientes: solo OWNER y ADMIN.
+query ListInvitations($workspaceId: UUID!) @auth(level: USER) {
+  invitations(
+    where: {
+      workspaceId: { eq: $workspaceId }
+      workspace: {
+        workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } }
+      }
+    }
+    orderBy: { createdAt: DESC }
+  ) {
+    email
+    role
+    createdAt
+  }
+}
+
+# Invitaciones para el correo de la sesión. Exige correo verificado.
+query MyInvitations @auth(level: USER_EMAIL_VERIFIED, insecureReason: "Filtra por auth.token.email verificado: cada quien solo ve sus invitaciones.") {
+  invitations(where: { email: { eq_expr: "auth.token.email" } }) {
+    role
+    workspace {
+      id
+      name
+    }
+    invitedBy {
+      displayName
+    }
+  }
+}

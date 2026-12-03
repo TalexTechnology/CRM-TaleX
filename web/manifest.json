@@ -1,12 +1,12 @@
 {
-    "name": "crm_talex",
-    "short_name": "crm_talex",
+    "name": "TaleX CRM",
+    "short_name": "TaleX",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FBFCFD",
+    "theme_color": "#16202B",
+    "description": "CRM de TaleX: pipelines, oportunidades y reglas automáticas.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

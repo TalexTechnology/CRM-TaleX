@@ -1,0 +1,180 @@
+enum MemberRole { OWNER, ADMIN, SALES }
+enum StageKind { OPEN, RISK, WON, LOST }
+enum ActivityType { CREATED, STAGE_CHANGED, MESSAGE, NOTE, EDITED }
+enum TriggerType { STAGE_ENTERED, OPPORTUNITY_CREATED }
+enum StepType { WAIT, CONTINUE_IF_IN_STAGE, SEND_WHATSAPP, SEND_EMAIL, MOVE_STAGE }
+enum WaitUnit { MINUTES, HOURS, DAYS }
+enum RunStatus { RUNNING, WAITING, COMPLETED, STOPPED, CANCELLED, FAILED }
+enum DomainEventType { OPPORTUNITY_STAGE_CHANGED, OPPORTUNITY_CREATED }
+enum MessageChannel { WHATSAPP, EMAIL }
+enum MessageStatus { QUEUED, SENT, DELIVERED, FAILED }
+
+type Workspace @table {
+  id: UUID! @default(expr: "uuidV4()")
+  name: String!
+  # Tasa de cambio: pesos colombianos por 1 dólar.
+  copPerUsd: Float! @default(value: 4000)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# id = uid de Firebase Auth
+type User @table(key: ["id"]) {
+  id: String!
+  displayName: String!
+  email: String!
+  photoUrl: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type WorkspaceMember @table(key: ["workspace", "user"]) {
+  workspace: Workspace!
+  user: User!
+  role: MemberRole!
+  joinedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Invitación pendiente: al entrar con ese correo (verificado) la persona
+# se une al workspace con el rol indicado.
+type Invitation @table(key: ["workspace", "email"]) {
+  workspace: Workspace!
+  email: String!
+  role: MemberRole!
+  invitedBy: User
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Pipeline @table {
+  id: UUID! @default(expr: "uuidV4()")
+  workspace: Workspace!
+  name: String!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Stage @table {
+  id: UUID! @default(expr: "uuidV4()")
+  pipeline: Pipeline!
+  name: String!
+  position: Int!
+  kind: StageKind!
+}
+
+type Contact @table {
+  id: UUID! @default(expr: "uuidV4()")
+  workspace: Workspace!
+  name: String!
+  company: String
+  phone: String
+  email: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Opportunity @table @index(fields: ["pipelineId", "stageId"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  workspace: Workspace!
+  pipeline: Pipeline!
+  stage: Stage!
+  contact: Contact!
+  owner: User
+  value: Float!
+  currency: String! @default(value: "USD")
+  scheduledAt: Timestamp
+  notes: String! @default(value: "")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+  stageChangedAt: Timestamp! @default(expr: "request.time")
+}
+
+type OpportunityActivity @table @index(fields: ["opportunityId", "at"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  opportunity: Opportunity!
+  at: Timestamp! @default(expr: "request.time")
+  type: ActivityType!
+  text: String!
+  fromStage: Stage
+  toStage: Stage
+  author: User
+  automation: Automation
+  automationName: String
+}
+
+type Automation @table {
+  id: UUID! @default(expr: "uuidV4()")
+  workspace: Workspace!
+  name: String!
+  active: Boolean! @default(value: false)
+  triggerType: TriggerType!
+  triggerPipeline: Pipeline!
+  triggerStage: Stage
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type AutomationStep @table {
+  id: UUID! @default(expr: "uuidV4()")
+  automation: Automation!
+  position: Int!
+  type: StepType!
+  waitAmount: Int
+  waitUnit: WaitUnit
+  stage: Stage
+  template: String
+  emailSubject: String
+  emailBody: String
+}
+
+type AutomationRun @table(key: ["id"])
+  @index(fields: ["status", "resumeAt"])
+  @index(fields: ["automationId", "startedAt"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  workspace: Workspace!
+  # Opcional: si se borra la regla, el historial queda (automationName guarda el nombre).
+  automation: Automation
+  automationName: String!
+  opportunity: Opportunity!
+  contactName: String!
+  status: RunStatus!
+  currentStep: Int!
+  depth: Int! @default(value: 0)
+  parentRun: AutomationRun
+  startedAt: Timestamp! @default(expr: "request.time")
+  resumeAt: Timestamp
+  finishedAt: Timestamp
+}
+
+type AutomationRunLog @table @index(fields: ["runId", "at"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  run: AutomationRun!
+  at: Timestamp! @default(expr: "request.time")
+  stepIndex: Int!
+  text: String!
+}
+
+type DomainEvent @table(key: ["id"]) @index(fields: ["processedAt", "occurredAt"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  workspace: Workspace!
+  type: DomainEventType!
+  opportunity: Opportunity!
+  pipeline: Pipeline!
+  fromStage: Stage
+  toStage: Stage
+  causedByRun: AutomationRun
+  occurredAt: Timestamp! @default(expr: "request.time")
+  processedAt: Timestamp
+}
+
+type MessageLog @table(key: ["id"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  workspace: Workspace!
+  opportunity: Opportunity!
+  run: AutomationRun
+  channel: MessageChannel!
+  recipient: String!
+  subject: String
+  body: String!
+  status: MessageStatus!
+  providerMessageId: String
+  error: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  sentAt: Timestamp
+}
