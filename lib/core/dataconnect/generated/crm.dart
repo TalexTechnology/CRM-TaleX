@@ -44,6 +44,22 @@ part 'update_run.dart';
 
 part 'add_run_log.dart';
 
+part 'assign_opportunity.dart';
+
+part 'invite_admin.dart';
+
+part 'invite_sales.dart';
+
+part 'revoke_invitation.dart';
+
+part 'set_member_admin.dart';
+
+part 'set_member_sales.dart';
+
+part 'remove_member.dart';
+
+part 'accept_invitation.dart';
+
 part 'my_workspaces.dart';
 
 part 'list_pipelines.dart';
@@ -55,6 +71,12 @@ part 'get_opportunity.dart';
 part 'list_automations.dart';
 
 part 'list_runs.dart';
+
+part 'list_members.dart';
+
+part 'list_invitations.dart';
+
+part 'my_invitations.dart';
 
 
 
@@ -464,6 +486,46 @@ class CrmConnector {
   }
   
   
+  AssignOpportunityVariablesBuilder assignOpportunity ({required String workspaceId, required String id, required String ownerId, }) {
+    return AssignOpportunityVariablesBuilder(dataConnect, workspaceId: workspaceId,id: id,ownerId: ownerId,);
+  }
+  
+  
+  InviteAdminVariablesBuilder inviteAdmin ({required String workspaceId, required String email, }) {
+    return InviteAdminVariablesBuilder(dataConnect, workspaceId: workspaceId,email: email,);
+  }
+  
+  
+  InviteSalesVariablesBuilder inviteSales ({required String workspaceId, required String email, }) {
+    return InviteSalesVariablesBuilder(dataConnect, workspaceId: workspaceId,email: email,);
+  }
+  
+  
+  RevokeInvitationVariablesBuilder revokeInvitation ({required String workspaceId, required String email, }) {
+    return RevokeInvitationVariablesBuilder(dataConnect, workspaceId: workspaceId,email: email,);
+  }
+  
+  
+  SetMemberAdminVariablesBuilder setMemberAdmin ({required String workspaceId, required String userId, }) {
+    return SetMemberAdminVariablesBuilder(dataConnect, workspaceId: workspaceId,userId: userId,);
+  }
+  
+  
+  SetMemberSalesVariablesBuilder setMemberSales ({required String workspaceId, required String userId, }) {
+    return SetMemberSalesVariablesBuilder(dataConnect, workspaceId: workspaceId,userId: userId,);
+  }
+  
+  
+  RemoveMemberVariablesBuilder removeMember ({required String workspaceId, required String userId, }) {
+    return RemoveMemberVariablesBuilder(dataConnect, workspaceId: workspaceId,userId: userId,);
+  }
+  
+  
+  AcceptInvitationVariablesBuilder acceptInvitation ({required String workspaceId, required MemberRole role, required String displayName, }) {
+    return AcceptInvitationVariablesBuilder(dataConnect, workspaceId: workspaceId,role: role,displayName: displayName,);
+  }
+  
+  
   MyWorkspacesVariablesBuilder myWorkspaces () {
     return MyWorkspacesVariablesBuilder(dataConnect, );
   }
@@ -491,6 +553,21 @@ class CrmConnector {
   
   ListRunsVariablesBuilder listRuns ({required String workspaceId, required int limit, }) {
     return ListRunsVariablesBuilder(dataConnect, workspaceId: workspaceId,limit: limit,);
+  }
+  
+  
+  ListMembersVariablesBuilder listMembers ({required String workspaceId, }) {
+    return ListMembersVariablesBuilder(dataConnect, workspaceId: workspaceId,);
+  }
+  
+  
+  ListInvitationsVariablesBuilder listInvitations ({required String workspaceId, }) {
+    return ListInvitationsVariablesBuilder(dataConnect, workspaceId: workspaceId,);
+  }
+  
+  
+  MyInvitationsVariablesBuilder myInvitations () {
+    return MyInvitationsVariablesBuilder(dataConnect, );
   }
   
 

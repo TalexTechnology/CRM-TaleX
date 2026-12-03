@@ -71,3 +71,38 @@ class CreateWorkspace implements UseCase<WorkspaceInfo, CreateWorkspaceParams> {
         return _repo.create(name: p.name.trim(), owner: p.owner);
       });
 }
+
+class SendEmailVerification implements UseCase<void, NoParams> {
+  const SendEmailVerification(this._auth);
+  final AuthRepository _auth;
+
+  @override
+  Future<Result<void>> call(NoParams _) => guard(_auth.sendEmailVerification);
+}
+
+class ReloadUser implements UseCase<AuthUser?, NoParams> {
+  const ReloadUser(this._auth);
+  final AuthRepository _auth;
+
+  @override
+  Future<Result<AuthUser?>> call(NoParams _) => guard(_auth.reload);
+}
+
+class GetMyInvitations implements UseCase<List<PendingInvitation>, NoParams> {
+  const GetMyInvitations(this._repo);
+  final WorkspaceRepository _repo;
+
+  @override
+  Future<Result<List<PendingInvitation>>> call(NoParams _) => guard(_repo.myInvitations);
+}
+
+typedef AcceptInvitationParams = ({PendingInvitation invitation, AuthUser user});
+
+class AcceptInvitation implements UseCase<WorkspaceInfo, AcceptInvitationParams> {
+  const AcceptInvitation(this._repo);
+  final WorkspaceRepository _repo;
+
+  @override
+  Future<Result<WorkspaceInfo>> call(AcceptInvitationParams p) =>
+      guard(() => _repo.accept(p.invitation, p.user));
+}

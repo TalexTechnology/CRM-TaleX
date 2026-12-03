@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
+import '../../../../app/widgets/role_scope.dart';
+import '../../../team/domain/entities/team.dart';
+import '../../../team/presentation/bloc/team_bloc.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../currency/domain/entities/money.dart';
 import '../bloc/board/board_bloc.dart';
@@ -110,6 +113,7 @@ class _LoadedBoard extends StatelessWidget {
                 runSpacing: 12,
                 children: [
                   _PipelinePicker(state: state),
+                  if (RoleScope.isAdmin(context)) _OwnerFilterPicker(state: state),
                   SizedBox(
                     width: 320,
                     child: TextField(
@@ -264,9 +268,9 @@ class _CurrencySwitch extends StatelessWidget {
       children: [
         if (rate != null)
           Tooltip(
-            message: 'Cambiar la tasa de cambio',
+            message: RoleScope.isAdmin(context) ? 'Cambiar la tasa de cambio' : 'Tasa del workspace',
             child: TextButton(
-              onPressed: () => _editRate(context),
+              onPressed: RoleScope.isAdmin(context) ? () => _editRate(context) : null,
               style: TextButton.styleFrom(foregroundColor: Tx.inkSoft),
               child: Text('1 USD = ${formatMoney(rate.copPerUsd, 'COP')}',
                   style: const TextStyle(fontFeatures: Tx.tabular)),
@@ -289,6 +293,49 @@ class _CurrencySwitch extends StatelessWidget {
           onSelectionChanged: (s) => context.read<BoardBloc>().add(BoardCurrencyChanged(s.first)),
         ),
       ],
+    );
+  }
+}
+
+/// Administrador: filtra el tablero por vendedor.
+class _OwnerFilterPicker extends StatelessWidget {
+  const _OwnerFilterPicker({required this.state});
+  final BoardLoaded state;
+
+  @override
+  Widget build(BuildContext context) {
+    final members = context.select<TeamBloc, List<Member>>(
+      (b) => b.state.maybeMap(loaded: (s) => s.members, orElse: () => const []),
+    );
+    final f = state.ownerFilter;
+    final current = f.isAll ? '*' : (f.unassigned ? '-' : f.ownerId!);
+    final unassigned = state.opportunities.where((o) => o.ownerId == null).length;
+    return SizedBox(
+      width: 240,
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('filter-$current-${members.length}'),
+        initialValue: current == '*' || current == '-' || members.any((m) => m.userId == current) ? current : '*',
+        isExpanded: true,
+        borderRadius: BorderRadius.circular(Tx.r2),
+        decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline, size: 20)),
+        items: [
+          const DropdownMenuItem(value: '*', child: Text('Todo el equipo')),
+          DropdownMenuItem(value: '-', child: Text('Sin asignar ($unassigned)')),
+          for (final m in members)
+            DropdownMenuItem(
+              value: m.userId,
+              child: Text(
+                '${m.label} (${state.opportunities.where((o) => o.ownerId == m.userId).length})',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+        onChanged: (v) => context.read<BoardBloc>().add(BoardOwnerFilterChanged(switch (v) {
+              '-' => const OwnerFilter.unassigned(),
+              null || '*' => const OwnerFilter.all(),
+              final id => OwnerFilter.of(id),
+            })),
+      ),
     );
   }
 }

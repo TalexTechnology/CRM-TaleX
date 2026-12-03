@@ -111,3 +111,26 @@ class BoardExchangeRateSubmitted extends BoardEvent {
   @override
   List<Object?> get props => [copPerUsd];
 }
+
+/// Administrador: ver los leads de un vendedor, sin asignar o todos.
+class BoardOwnerFilterChanged extends BoardEvent {
+  const BoardOwnerFilterChanged(this.filter);
+  final OwnerFilter filter;
+
+  @override
+  List<Object?> get props => [filter];
+}
+
+class BoardOpportunityAssigned extends BoardEvent {
+  const BoardOpportunityAssigned({
+    required this.opportunityId,
+    required this.ownerId,
+    required this.ownerName,
+  });
+  final String opportunityId;
+  final String ownerId;
+  final String ownerName;
+
+  @override
+  List<Object?> get props => [opportunityId, ownerId, ownerName];
+}

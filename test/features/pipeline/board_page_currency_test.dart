@@ -40,6 +40,7 @@ void main() {
         deleteOpportunity: DeleteOpportunity(opps),
         watchExchangeRate: WatchExchangeRate(rates),
         setExchangeRate: SetExchangeRate(rates),
+        assignOpportunity: AssignOpportunity(opps),
       )..add(const BoardStarted());
 
       await tester.pumpWidget(MaterialApp(

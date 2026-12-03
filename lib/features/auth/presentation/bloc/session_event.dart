@@ -53,3 +53,20 @@ class SessionRetryRequested extends SessionEvent {
 class SessionSignOutRequested extends SessionEvent {
   const SessionSignOutRequested();
 }
+
+class SessionInvitationAccepted extends SessionEvent {
+  const SessionInvitationAccepted(this.invitation);
+  final PendingInvitation invitation;
+
+  @override
+  List<Object?> get props => [invitation];
+}
+
+class SessionVerificationResent extends SessionEvent {
+  const SessionVerificationResent();
+}
+
+/// "Ya verifiqué": recarga el usuario y busca invitaciones.
+class SessionVerificationChecked extends SessionEvent {
+  const SessionVerificationChecked();
+}

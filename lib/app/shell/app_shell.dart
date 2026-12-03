@@ -7,18 +7,28 @@ import '../../features/automation/presentation/bloc/automations_bloc.dart';
 import '../../features/automation/presentation/pages/automations_page.dart';
 import '../../features/pipeline/presentation/pages/board_page.dart';
 import '../../features/pipeline/presentation/pages/pipelines_page.dart';
+import '../../core/session/member_role.dart';
+import '../../features/team/presentation/pages/team_page.dart';
 import '../theme/tokens.dart';
+import '../widgets/role_scope.dart';
 import '../widgets/common.dart';
 
 enum Section {
   board('Oportunidades', 'oportunidades', Icons.view_kanban_outlined),
-  pipelines('Pipelines', 'pipelines', Icons.account_tree_outlined),
-  automations('Automatizaciones', 'automatizaciones', Icons.bolt_outlined);
+  pipelines('Pipelines', 'pipelines', Icons.account_tree_outlined, adminOnly: true),
+  automations('Automatizaciones', 'automatizaciones', Icons.bolt_outlined, adminOnly: true),
+  team('Equipo', 'equipo', Icons.group_outlined, adminOnly: true);
 
-  const Section(this.label, this.slug, this.icon);
+  const Section(this.label, this.slug, this.icon, {this.adminOnly = false});
   final String label;
   final String slug;
   final IconData icon;
+
+  /// Vendedores no la ven (el servidor igual rechaza sus cambios).
+  final bool adminOnly;
+
+  static List<Section> visibleFor(MemberRole role) =>
+      [for (final s in values) if (role.isAdmin || !s.adminOnly) s];
 
   /// Enlace directo: `?s=automatizaciones`.
   static Section fromUrl() {
@@ -40,21 +50,29 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 1100;
+    final sections = Section.visibleFor(RoleScope.roleOf(context));
+    final current = sections.contains(_section) ? _section : Section.board;
     return Scaffold(
       body: Row(
         children: [
           _Sidebar(
             compact: compact,
-            current: _section,
+            current: current,
+            sections: sections,
             onSelect: (s) => setState(() => _section = s),
           ),
           Expanded(
             child: IndexedStack(
-              index: _section.index,
+              index: sections.indexOf(current),
               children: [
-                const BoardPage(),
-                PipelinesPage(onOpenBoard: () => setState(() => _section = Section.board)),
-                const AutomationsPage(),
+                for (final s in sections)
+                  switch (s) {
+                    Section.board => const BoardPage(),
+                    Section.pipelines =>
+                      PipelinesPage(onOpenBoard: () => setState(() => _section = Section.board)),
+                    Section.automations => const AutomationsPage(),
+                    Section.team => const TeamPage(),
+                  },
               ],
             ),
           ),
@@ -65,9 +83,10 @@ class _AppShellState extends State<AppShell> {
 }
 
 class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.compact, required this.current, required this.onSelect});
+  const _Sidebar({required this.compact, required this.current, required this.sections, required this.onSelect});
   final bool compact;
   final Section current;
+  final List<Section> sections;
   final ValueChanged<Section> onSelect;
 
   @override
@@ -90,7 +109,7 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 36),
-          for (final s in Section.values)
+          for (final s in sections)
             _NavItem(section: s, selected: s == current, compact: compact, onTap: () => onSelect(s)),
           const Spacer(),
           BlocBuilder<AutomationsBloc, AutomationsState>(
@@ -135,7 +154,7 @@ class _Account extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final session = context.watch<SessionBloc>().state;
     final (ws, email) = session.maybeMap(
-      ready: (s) => (s.workspace.name, s.user.email),
+      ready: (s) => (s.workspace.name, '${s.role.label} · ${s.user.email}'),
       orElse: () => ('', ''),
     );
     final out = IconButton(

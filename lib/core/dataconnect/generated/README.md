@@ -321,6 +321,145 @@ ref.execute();
 ref.subscribe(...);
 ```
 
+
+### ListMembers
+#### Required Arguments
+```dart
+String workspaceId = ...;
+CrmConnector.instance.listMembers(
+  workspaceId: workspaceId,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `QueryResult<ListMembersData, ListMembersVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+/// Result of a query request. Created to hold extra variables in the future.
+class QueryResult<Data, Variables> extends OperationResult<Data, Variables> {
+  QueryResult(super.dataConnect, super.data, super.ref);
+}
+
+final result = await CrmConnector.instance.listMembers(
+  workspaceId: workspaceId,
+);
+ListMembersData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+
+final ref = CrmConnector.instance.listMembers(
+  workspaceId: workspaceId,
+).ref();
+ref.execute();
+
+ref.subscribe(...);
+```
+
+
+### ListInvitations
+#### Required Arguments
+```dart
+String workspaceId = ...;
+CrmConnector.instance.listInvitations(
+  workspaceId: workspaceId,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `QueryResult<ListInvitationsData, ListInvitationsVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+/// Result of a query request. Created to hold extra variables in the future.
+class QueryResult<Data, Variables> extends OperationResult<Data, Variables> {
+  QueryResult(super.dataConnect, super.data, super.ref);
+}
+
+final result = await CrmConnector.instance.listInvitations(
+  workspaceId: workspaceId,
+);
+ListInvitationsData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+
+final ref = CrmConnector.instance.listInvitations(
+  workspaceId: workspaceId,
+).ref();
+ref.execute();
+
+ref.subscribe(...);
+```
+
+
+### MyInvitations
+#### Required Arguments
+```dart
+// No required arguments
+CrmConnector.instance.myInvitations().execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `QueryResult<MyInvitationsData, void>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+/// Result of a query request. Created to hold extra variables in the future.
+class QueryResult<Data, Variables> extends OperationResult<Data, Variables> {
+  QueryResult(super.dataConnect, super.data, super.ref);
+}
+
+final result = await CrmConnector.instance.myInvitations();
+MyInvitationsData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+final ref = CrmConnector.instance.myInvitations().ref();
+ref.execute();
+
+ref.subscribe(...);
+```
+
 ## Mutations
 
 ### BootstrapWorkspace
@@ -1711,6 +1850,392 @@ final ref = CrmConnector.instance.addRunLog(
   at: at,
   stepIndex: stepIndex,
   text: text,
+).ref();
+ref.execute();
+```
+
+
+### AssignOpportunity
+#### Required Arguments
+```dart
+String workspaceId = ...;
+String id = ...;
+String ownerId = ...;
+CrmConnector.instance.assignOpportunity(
+  workspaceId: workspaceId,
+  id: id,
+  ownerId: ownerId,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<AssignOpportunityData, AssignOpportunityVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.assignOpportunity(
+  workspaceId: workspaceId,
+  id: id,
+  ownerId: ownerId,
+);
+AssignOpportunityData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+String id = ...;
+String ownerId = ...;
+
+final ref = CrmConnector.instance.assignOpportunity(
+  workspaceId: workspaceId,
+  id: id,
+  ownerId: ownerId,
+).ref();
+ref.execute();
+```
+
+
+### InviteAdmin
+#### Required Arguments
+```dart
+String workspaceId = ...;
+String email = ...;
+CrmConnector.instance.inviteAdmin(
+  workspaceId: workspaceId,
+  email: email,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<InviteAdminData, InviteAdminVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.inviteAdmin(
+  workspaceId: workspaceId,
+  email: email,
+);
+InviteAdminData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+String email = ...;
+
+final ref = CrmConnector.instance.inviteAdmin(
+  workspaceId: workspaceId,
+  email: email,
+).ref();
+ref.execute();
+```
+
+
+### InviteSales
+#### Required Arguments
+```dart
+String workspaceId = ...;
+String email = ...;
+CrmConnector.instance.inviteSales(
+  workspaceId: workspaceId,
+  email: email,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<InviteSalesData, InviteSalesVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.inviteSales(
+  workspaceId: workspaceId,
+  email: email,
+);
+InviteSalesData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+String email = ...;
+
+final ref = CrmConnector.instance.inviteSales(
+  workspaceId: workspaceId,
+  email: email,
+).ref();
+ref.execute();
+```
+
+
+### RevokeInvitation
+#### Required Arguments
+```dart
+String workspaceId = ...;
+String email = ...;
+CrmConnector.instance.revokeInvitation(
+  workspaceId: workspaceId,
+  email: email,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<RevokeInvitationData, RevokeInvitationVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.revokeInvitation(
+  workspaceId: workspaceId,
+  email: email,
+);
+RevokeInvitationData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+String email = ...;
+
+final ref = CrmConnector.instance.revokeInvitation(
+  workspaceId: workspaceId,
+  email: email,
+).ref();
+ref.execute();
+```
+
+
+### SetMemberAdmin
+#### Required Arguments
+```dart
+String workspaceId = ...;
+String userId = ...;
+CrmConnector.instance.setMemberAdmin(
+  workspaceId: workspaceId,
+  userId: userId,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<SetMemberAdminData, SetMemberAdminVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.setMemberAdmin(
+  workspaceId: workspaceId,
+  userId: userId,
+);
+SetMemberAdminData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+String userId = ...;
+
+final ref = CrmConnector.instance.setMemberAdmin(
+  workspaceId: workspaceId,
+  userId: userId,
+).ref();
+ref.execute();
+```
+
+
+### SetMemberSales
+#### Required Arguments
+```dart
+String workspaceId = ...;
+String userId = ...;
+CrmConnector.instance.setMemberSales(
+  workspaceId: workspaceId,
+  userId: userId,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<SetMemberSalesData, SetMemberSalesVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.setMemberSales(
+  workspaceId: workspaceId,
+  userId: userId,
+);
+SetMemberSalesData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+String userId = ...;
+
+final ref = CrmConnector.instance.setMemberSales(
+  workspaceId: workspaceId,
+  userId: userId,
+).ref();
+ref.execute();
+```
+
+
+### RemoveMember
+#### Required Arguments
+```dart
+String workspaceId = ...;
+String userId = ...;
+CrmConnector.instance.removeMember(
+  workspaceId: workspaceId,
+  userId: userId,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<RemoveMemberData, RemoveMemberVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.removeMember(
+  workspaceId: workspaceId,
+  userId: userId,
+);
+RemoveMemberData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+String userId = ...;
+
+final ref = CrmConnector.instance.removeMember(
+  workspaceId: workspaceId,
+  userId: userId,
+).ref();
+ref.execute();
+```
+
+
+### AcceptInvitation
+#### Required Arguments
+```dart
+String workspaceId = ...;
+MemberRole role = ...;
+String displayName = ...;
+CrmConnector.instance.acceptInvitation(
+  workspaceId: workspaceId,
+  role: role,
+  displayName: displayName,
+).execute();
+```
+
+
+
+#### Return Type
+`execute()` returns a `OperationResult<AcceptInvitationData, AcceptInvitationVariables>`
+```dart
+/// Result of an Operation Request (query/mutation).
+class OperationResult<Data, Variables> {
+  OperationResult(this.dataConnect, this.data, this.ref);
+  Data data;
+  OperationRef<Data, Variables> ref;
+  FirebaseDataConnect dataConnect;
+}
+
+final result = await CrmConnector.instance.acceptInvitation(
+  workspaceId: workspaceId,
+  role: role,
+  displayName: displayName,
+);
+AcceptInvitationData data = result.data;
+final ref = result.ref;
+```
+
+#### Getting the Ref
+Each builder returns an `execute` function, which is a helper function that creates a `Ref` object, and executes the underlying operation.
+An example of how to use the `Ref` object is shown below:
+```dart
+String workspaceId = ...;
+MemberRole role = ...;
+String displayName = ...;
+
+final ref = CrmConnector.instance.acceptInvitation(
+  workspaceId: workspaceId,
+  role: role,
+  displayName: displayName,
 ).ref();
 ref.execute();
 ```

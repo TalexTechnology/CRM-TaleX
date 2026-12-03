@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens.dart';
+import '../../../../app/widgets/role_scope.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/opportunity.dart';
 import '../../domain/entities/stage.dart';
@@ -166,6 +167,10 @@ class _CardBody extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        if (RoleScope.isAdmin(context)) ...[
+                          _OwnerDot(name: o.ownerName, assigned: o.ownerId != null),
+                          const SizedBox(width: 6),
+                        ],
                         if (o.scheduledAt != null) ...[
                           const Icon(
                             Icons.event_outlined,
@@ -192,4 +197,23 @@ class _CardBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Iniciales del vendedor responsable (solo lo ven administradores).
+class _OwnerDot extends StatelessWidget {
+  const _OwnerDot({required this.name, required this.assigned});
+  final String name;
+  final bool assigned;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: assigned ? 'Responsable: $name' : 'Sin asignar',
+        child: CircleAvatar(
+          radius: 10,
+          backgroundColor: assigned ? Tx.petrolTint : Tx.crimsonTint,
+          child: assigned
+              ? Text(initials(name), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Tx.petrol))
+              : const Icon(Icons.person_off_outlined, size: 11, color: Tx.crimson),
+        ),
+      );
 }

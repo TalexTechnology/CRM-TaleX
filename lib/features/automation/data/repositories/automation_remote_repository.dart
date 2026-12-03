@@ -13,7 +13,7 @@ const _server = QueryFetchPolicy.serverOnly;
 /// Reglas y sus pasos en Firebase SQL Connect.
 class AutomationRemoteRepository implements AutomationRepository {
   AutomationRemoteRepository(this._crm, this._ws) {
-    _cache = LiveCache(_fetch);
+    _cache = LiveCache(_fetch, pollEvery: const Duration(seconds: 60));
   }
 
   final dc.CrmConnector _crm;

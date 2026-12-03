@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
+import '../../../../app/widgets/role_scope.dart';
+import '../../../team/domain/entities/team.dart';
+import '../../../team/presentation/bloc/team_bloc.dart';
+import '../../../team/presentation/widgets/owner_picker.dart';
 import '../../../currency/domain/entities/money.dart';
 import '../../domain/entities/contact.dart';
 import '../../domain/entities/pipeline.dart';
@@ -11,9 +15,18 @@ import '../bloc/board/board_bloc.dart';
 
 Future<void> showNewOpportunityDialog(BuildContext context, Pipeline pipeline, Currency currency) {
   final bloc = context.read<BoardBloc>();
+  final dialog = _NewOpportunityDialog(pipeline: pipeline, currency: currency);
+  // El diálogo vive en otra ruta: se le pasan bloc, rol y equipo.
+  final scope = context.dependOnInheritedWidgetOfExactType<RoleScope>();
+  final team = scope != null && scope.role.isAdmin ? context.read<TeamBloc>() : null;
   return showDialog(
     context: context,
-    builder: (_) => BlocProvider.value(value: bloc, child: _NewOpportunityDialog(pipeline: pipeline, currency: currency)),
+    builder: (_) {
+      Widget child = BlocProvider.value(value: bloc, child: dialog);
+      if (team != null) child = BlocProvider.value(value: team, child: child);
+      if (scope != null) child = RoleScope(role: scope.role, userId: scope.userId, child: child);
+      return child;
+    },
   );
 }
 
@@ -35,6 +48,7 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
   final _value = TextEditingController();
   late String _stageId = widget.pipeline.stages.first.id;
   late Currency _currency = widget.currency;
+  Member? _owner;
 
   @override
   void dispose() {
@@ -51,6 +65,8 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
           stageId: _stageId,
           value: double.parse(_value.text.trim()),
           currency: _currency.code,
+          ownerId: _owner?.userId,
+          ownerName: _owner?.label ?? '',
           contact: Contact(
             name: _name.text.trim(),
             company: _company.text.trim(),
@@ -137,6 +153,16 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
                   ),
                 ],
               ),
+              if (RoleScope.isAdmin(context)) ...[
+                const SizedBox(height: 14),
+                FieldLabel(
+                  'Vendedor responsable',
+                  child: OwnerPicker(
+                    value: _owner?.userId ?? RoleScope.userIdOf(context),
+                    onChanged: (m) => setState(() => _owner = m),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

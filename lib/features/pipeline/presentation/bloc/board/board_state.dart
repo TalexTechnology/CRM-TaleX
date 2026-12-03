@@ -38,6 +38,24 @@ class BoardNotice extends Equatable {
   List<Object?> get props => [id, text, isError];
 }
 
+/// Filtro por responsable.
+class OwnerFilter extends Equatable {
+  const OwnerFilter.all() : ownerId = null, unassigned = false;
+  const OwnerFilter.unassigned() : ownerId = null, unassigned = true;
+  const OwnerFilter.of(String this.ownerId) : unassigned = false;
+
+  final String? ownerId;
+  final bool unassigned;
+
+  bool get isAll => ownerId == null && !unassigned;
+
+  bool matches(Opportunity o) =>
+      isAll || (unassigned ? o.ownerId == null : o.ownerId == ownerId);
+
+  @override
+  List<Object?> get props => [ownerId, unassigned];
+}
+
 class StageColumn {
   const StageColumn(this.stage, this.items, this.total);
   final Stage stage;
@@ -55,6 +73,7 @@ class BoardLoaded extends BoardState {
     this.notice,
     this.displayCurrency = Currency.usd,
     this.rate,
+    this.ownerFilter = const OwnerFilter.all(),
   });
 
   final List<Pipeline> pipelines;
@@ -69,6 +88,11 @@ class BoardLoaded extends BoardState {
 
   /// Null hasta que llega la tasa: se muestra cada valor en su moneda.
   final ExchangeRate? rate;
+
+  final OwnerFilter ownerFilter;
+
+  /// Oportunidades del responsable elegido (todas si no hay filtro).
+  List<Opportunity> get scoped => opportunities.where(ownerFilter.matches).toList();
 
   /// Valor de [o] en la moneda elegida.
   double valueOf(Opportunity o) {
@@ -100,7 +124,7 @@ class BoardLoaded extends BoardState {
 
   /// Columnas en el orden del pipeline, ya filtradas por búsqueda.
   List<StageColumn> get columns {
-    final visible = opportunities.where(_matches).toList()
+    final visible = scoped.where(_matches).toList()
       ..sort((a, b) => b.stageChangedAt.compareTo(a.stageChangedAt));
     return [
       for (final stage in pipeline.stages)
@@ -111,12 +135,12 @@ class BoardLoaded extends BoardState {
     ];
   }
 
-  double get openValue => opportunities
+  double get openValue => scoped
       .where((o) => pipeline.stageById(o.stageId)?.kind != StageKind.lost &&
           pipeline.stageById(o.stageId)?.kind != StageKind.won)
       .fold(0.0, (t, o) => t + valueOf(o));
 
-  double get wonValue => opportunities
+  double get wonValue => scoped
       .where((o) => pipeline.stageById(o.stageId)?.kind == StageKind.won)
       .fold(0.0, (t, o) => t + valueOf(o));
 
@@ -129,6 +153,7 @@ class BoardLoaded extends BoardState {
     BoardNotice? notice,
     Currency? displayCurrency,
     ExchangeRate? rate,
+    OwnerFilter? ownerFilter,
   }) =>
       BoardLoaded(
         pipelines: pipelines ?? this.pipelines,
@@ -139,9 +164,10 @@ class BoardLoaded extends BoardState {
         notice: notice ?? this.notice,
         displayCurrency: displayCurrency ?? this.displayCurrency,
         rate: rate ?? this.rate,
+        ownerFilter: ownerFilter ?? this.ownerFilter,
       );
 
   @override
   List<Object?> get props =>
-      [pipelines, pipelineId, opportunities, query, selectedId, notice, displayCurrency, rate];
+      [pipelines, pipelineId, opportunities, query, selectedId, notice, displayCurrency, rate, ownerFilter];
 }

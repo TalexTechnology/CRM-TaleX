@@ -25,6 +25,8 @@ class OpportunityModel {
           ? null
           : DateTime.parse(j['scheduled_at'] as String),
       notes: j['notes'] as String? ?? '',
+      ownerId: j['owner_id'] as String?,
+      ownerName: j['owner_name'] as String? ?? '',
       activity: [
         for (final a in (j['activity'] as List? ?? const []).cast<Map<String, dynamic>>())
           Activity(
@@ -53,6 +55,8 @@ class OpportunityModel {
         'stage_changed_at': o.stageChangedAt.toIso8601String(),
         'scheduled_at': o.scheduledAt?.toIso8601String(),
         'notes': o.notes,
+        'owner_id': o.ownerId,
+        'owner_name': o.ownerName,
         'activity': [
           for (final a in o.activity)
             {

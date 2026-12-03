@@ -26,8 +26,13 @@ class CreateOpportunityParams {
     required this.value,
     this.currency = 'USD',
     this.notes = '',
+    this.ownerId,
+    this.ownerName = '',
   });
 
+  /// Responsable. Null = quien la crea.
+  final String? ownerId;
+  final String ownerName;
   final String pipelineId;
   final String stageId;
   final Contact contact;
@@ -50,7 +55,7 @@ class CreateOpportunity implements UseCase<Opportunity, CreateOpportunityParams>
           throw const ValidationFailure('El valor no puede ser negativo.');
         }
         final now = DateTime.now();
-        final saved = await _repo.save(Opportunity(
+        var saved = await _repo.save(Opportunity(
           id: newId(),
           pipelineId: p.pipelineId,
           stageId: p.stageId,
@@ -64,6 +69,10 @@ class CreateOpportunity implements UseCase<Opportunity, CreateOpportunityParams>
             Activity(at: now, type: ActivityType.created, text: 'Oportunidad creada'),
           ],
         ));
+        final owner = p.ownerId;
+        if (owner != null && owner != saved.ownerId) {
+          saved = await _repo.assign(saved.id, ownerId: owner, ownerName: p.ownerName);
+        }
         _bus.publish(OpportunityCreated(
           opportunityId: saved.id,
           pipelineId: saved.pipelineId,
@@ -166,4 +175,17 @@ class DeleteOpportunity implements UseCase<void, String> {
 
   @override
   Future<Result<void>> call(String id) => guard(() => _repo.delete(id));
+}
+
+typedef AssignOpportunityParams = ({String opportunityId, String ownerId, String ownerName});
+
+/// Pasa un lead a otro vendedor (solo administradores; el servidor lo valida).
+class AssignOpportunity implements UseCase<Opportunity, AssignOpportunityParams> {
+  const AssignOpportunity(this._repo);
+  final OpportunityRepository _repo;
+
+  @override
+  Future<Result<Opportunity>> call(AssignOpportunityParams p) => guard(
+        () => _repo.assign(p.opportunityId, ownerId: p.ownerId, ownerName: p.ownerName),
+      );
 }

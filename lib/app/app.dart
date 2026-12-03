@@ -6,10 +6,12 @@ import '../features/auth/presentation/pages/session_pages.dart';
 import '../features/automation/presentation/bloc/automations_bloc.dart';
 import '../features/pipeline/presentation/bloc/board/board_bloc.dart';
 import '../features/pipeline/presentation/bloc/pipelines/pipelines_bloc.dart';
+import '../features/team/presentation/bloc/team_bloc.dart';
 import 'di/injector.dart';
 import 'shell/app_shell.dart';
 import 'theme/app_theme.dart';
 import 'theme/tokens.dart';
+import 'widgets/role_scope.dart';
 
 class TalexApp extends StatelessWidget {
   const TalexApp({super.key});
@@ -34,7 +36,11 @@ class TalexApp extends StatelessWidget {
             signedOut: (s) => SignInPage(state: s),
             needsWorkspace: (s) => CreateWorkspacePage(state: s),
             failure: (s) => SessionErrorPage(state: s),
-            ready: (s) => _Workspace(key: ValueKey(s.workspace.id)),
+            ready: (s) => RoleScope(
+              role: s.role,
+              userId: s.user.uid,
+              child: _Workspace(key: ValueKey(s.workspace.id)),
+            ),
           ),
         ),
       ),
@@ -54,6 +60,7 @@ class _Workspace extends StatelessWidget {
         BlocProvider(create: (_) => sl<BoardBloc>()..add(const BoardStarted())),
         BlocProvider(create: (_) => sl<PipelinesBloc>()..add(const PipelinesStarted())),
         BlocProvider(create: (_) => sl<AutomationsBloc>()..add(const AutomationsStarted())),
+        BlocProvider(create: (_) => sl<TeamBloc>()..add(const TeamStarted())),
       ],
       child: const AppShell(),
     );

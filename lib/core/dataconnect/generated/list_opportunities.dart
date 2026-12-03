@@ -29,6 +29,7 @@ class ListOpportunitiesOpportunities {
   final String notes;
   final Timestamp createdAt;
   final Timestamp stageChangedAt;
+  final ListOpportunitiesOpportunitiesOwner? owner;
   final ListOpportunitiesOpportunitiesContact contact;
   final List<ListOpportunitiesOpportunitiesOpportunityActivitiesOnOpportunity> opportunityActivities_on_opportunity;
   ListOpportunitiesOpportunities.fromJson(dynamic json):
@@ -42,6 +43,7 @@ class ListOpportunitiesOpportunities {
   notes = nativeFromJson<String>(json['notes']),
   createdAt = Timestamp.fromJson(json['createdAt']),
   stageChangedAt = Timestamp.fromJson(json['stageChangedAt']),
+  owner = json['owner'] == null ? null : ListOpportunitiesOpportunitiesOwner.fromJson(json['owner']),
   contact = ListOpportunitiesOpportunitiesContact.fromJson(json['contact']),
   opportunityActivities_on_opportunity = (json['opportunityActivities_on_opportunity'] as List<dynamic>)
         .map((e) => ListOpportunitiesOpportunitiesOpportunityActivitiesOnOpportunity.fromJson(e))
@@ -65,12 +67,13 @@ class ListOpportunitiesOpportunities {
     notes == otherTyped.notes && 
     createdAt == otherTyped.createdAt && 
     stageChangedAt == otherTyped.stageChangedAt && 
+    owner == otherTyped.owner && 
     contact == otherTyped.contact && 
     opportunityActivities_on_opportunity == otherTyped.opportunityActivities_on_opportunity;
     
   }
   @override
-  int get hashCode => Object.hashAll([id.hashCode, pipelineId.hashCode, stageId.hashCode, value.hashCode, currency.hashCode, scheduledAt.hashCode, notes.hashCode, createdAt.hashCode, stageChangedAt.hashCode, contact.hashCode, opportunityActivities_on_opportunity.hashCode]);
+  int get hashCode => Object.hashAll([id.hashCode, pipelineId.hashCode, stageId.hashCode, value.hashCode, currency.hashCode, scheduledAt.hashCode, notes.hashCode, createdAt.hashCode, stageChangedAt.hashCode, owner.hashCode, contact.hashCode, opportunityActivities_on_opportunity.hashCode]);
   
 
   Map<String, dynamic> toJson() {
@@ -86,6 +89,9 @@ class ListOpportunitiesOpportunities {
     json['notes'] = nativeToJson<String>(notes);
     json['createdAt'] = createdAt.toJson();
     json['stageChangedAt'] = stageChangedAt.toJson();
+    if (owner != null) {
+      json['owner'] = owner!.toJson();
+    }
     json['contact'] = contact.toJson();
     json['opportunityActivities_on_opportunity'] = opportunityActivities_on_opportunity.map((e) => e.toJson()).toList();
     return json;
@@ -101,8 +107,48 @@ class ListOpportunitiesOpportunities {
     required this.notes,
     required this.createdAt,
     required this.stageChangedAt,
+    this.owner,
     required this.contact,
     required this.opportunityActivities_on_opportunity,
+  });
+}
+
+@immutable
+class ListOpportunitiesOpportunitiesOwner {
+  final String id;
+  final String displayName;
+  ListOpportunitiesOpportunitiesOwner.fromJson(dynamic json):
+  
+  id = nativeFromJson<String>(json['id']),
+  displayName = nativeFromJson<String>(json['displayName']);
+  @override
+  bool operator ==(Object other) {
+    if(identical(this, other)) {
+      return true;
+    }
+    if(other.runtimeType != runtimeType) {
+      return false;
+    }
+
+    final ListOpportunitiesOpportunitiesOwner otherTyped = other as ListOpportunitiesOpportunitiesOwner;
+    return id == otherTyped.id && 
+    displayName == otherTyped.displayName;
+    
+  }
+  @override
+  int get hashCode => Object.hashAll([id.hashCode, displayName.hashCode]);
+  
+
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> json = {};
+    json['id'] = nativeToJson<String>(id);
+    json['displayName'] = nativeToJson<String>(displayName);
+    return json;
+  }
+
+  ListOpportunitiesOpportunitiesOwner({
+    required this.id,
+    required this.displayName,
   });
 }
 

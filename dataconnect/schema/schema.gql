@@ -33,6 +33,16 @@ type WorkspaceMember @table(key: ["workspace", "user"]) {
   joinedAt: Timestamp! @default(expr: "request.time")
 }
 
+# Invitación pendiente: al entrar con ese correo (verificado) la persona
+# se une al workspace con el rol indicado.
+type Invitation @table(key: ["workspace", "email"]) {
+  workspace: Workspace!
+  email: String!
+  role: MemberRole!
+  invitedBy: User
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
 type Pipeline @table {
   id: UUID! @default(expr: "uuidV4()")
   workspace: Workspace!

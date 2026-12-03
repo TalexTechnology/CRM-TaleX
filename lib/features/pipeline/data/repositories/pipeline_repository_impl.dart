@@ -56,4 +56,8 @@ class OpportunityRepositoryImpl implements OpportunityRepository {
 
   @override
   Future<void> delete(String id) async => _ds.deleteOpportunity(id);
+
+  @override
+  Future<Opportunity> assign(String id, {required String ownerId, required String ownerName}) async =>
+      save((await getById(id)).copyWith(ownerId: () => ownerId, ownerName: ownerName));
 }

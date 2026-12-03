@@ -33,6 +33,7 @@ void main() {
       deleteOpportunity: DeleteOpportunity(opps),
       watchExchangeRate: WatchExchangeRate(rates),
       setExchangeRate: SetExchangeRate(rates),
+      assignOpportunity: AssignOpportunity(opps),
     );
   });
 
@@ -116,5 +117,30 @@ void main() {
     final s = await bloc.stream.firstWhere((s) => s is BoardLoaded && s.notice != null) as BoardLoaded;
     expect(s.notice!.isError, isTrue);
     expect(s.rate!.copPerUsd, 4000);
+  });
+
+  test('asignar un lead y filtrar por vendedor', () async {
+    bloc.add(const BoardStarted());
+    final s = await loaded();
+    final id = s.opportunities.first.id;
+    bloc.add(BoardOpportunityAssigned(opportunityId: id, ownerId: 'u_ana', ownerName: 'Ana'));
+    final assigned = await bloc.stream.firstWhere(
+      (st) => st is BoardLoaded && st.opportunities.any((o) => o.id == id && o.ownerId == 'u_ana'),
+    ) as BoardLoaded;
+    expect(assigned.notice?.text, 'Asignada a Ana');
+
+    bloc.add(const BoardOwnerFilterChanged(OwnerFilter.of('u_ana')));
+    final mine = await bloc.stream.firstWhere(
+      (st) => st is BoardLoaded && !st.ownerFilter.isAll,
+    ) as BoardLoaded;
+    expect(mine.scoped.map((o) => o.id), [id]);
+    expect(mine.columns.expand((c) => c.items).map((o) => o.id), [id]);
+
+    bloc.add(const BoardOwnerFilterChanged(OwnerFilter.unassigned()));
+    final rest = await bloc.stream.firstWhere(
+      (st) => st is BoardLoaded && st.ownerFilter.unassigned,
+    ) as BoardLoaded;
+    expect(rest.scoped.any((o) => o.id == id), isFalse);
+    expect(rest.scoped.length, s.opportunities.length - 1);
   });
 }

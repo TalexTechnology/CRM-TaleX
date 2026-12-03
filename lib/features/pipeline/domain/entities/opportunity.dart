@@ -16,6 +16,8 @@ class Opportunity extends Equatable {
     this.scheduledAt,
     this.notes = '',
     this.activity = const [],
+    this.ownerId,
+    this.ownerName = '',
   });
 
   final String id;
@@ -34,6 +36,10 @@ class Opportunity extends Equatable {
   /// Más reciente primero.
   final List<Activity> activity;
 
+  /// Vendedor responsable (uid). Null = sin asignar.
+  final String? ownerId;
+  final String ownerName;
+
   Opportunity copyWith({
     String? stageId,
     Contact? contact,
@@ -43,6 +49,8 @@ class Opportunity extends Equatable {
     DateTime? Function()? scheduledAt,
     String? notes,
     List<Activity>? activity,
+    String? Function()? ownerId,
+    String? ownerName,
   }) =>
       Opportunity(
         id: id,
@@ -56,6 +64,8 @@ class Opportunity extends Equatable {
         scheduledAt: scheduledAt != null ? scheduledAt() : this.scheduledAt,
         notes: notes ?? this.notes,
         activity: activity ?? this.activity,
+        ownerId: ownerId != null ? ownerId() : this.ownerId,
+        ownerName: ownerName ?? this.ownerName,
       );
 
   Opportunity log(Activity entry) => copyWith(activity: [entry, ...activity]);
@@ -63,6 +73,6 @@ class Opportunity extends Equatable {
   @override
   List<Object?> get props => [
         id, pipelineId, stageId, contact, value, currency, createdAt,
-        stageChangedAt, scheduledAt, notes, activity,
+        stageChangedAt, scheduledAt, notes, activity, ownerId, ownerName,
       ];
 }

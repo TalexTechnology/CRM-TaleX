@@ -1,5 +1,7 @@
 # Todas las escrituras exigen sesión. Las que tocan un workspace verifican
 # primero (en la misma transacción) que el usuario sea miembro.
+# Roles: OWNER y ADMIN configuran todo y ven todos los leads.
+# SALES solo trabaja las oportunidades que tiene asignadas.
 
 # Primer ingreso: crea el perfil, el workspace y al usuario como OWNER.
 mutation BootstrapWorkspace(
@@ -15,8 +17,9 @@ mutation BootstrapWorkspace(
 
 mutation SetExchangeRate($workspaceId: UUID!, $copPerUsd: Float!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
   }
   workspace_update(id: $workspaceId, data: { copPerUsd: $copPerUsd })
 }
@@ -25,16 +28,18 @@ mutation SetExchangeRate($workspaceId: UUID!, $copPerUsd: Float!) @auth(level: U
 
 mutation CreatePipeline($workspaceId: UUID!, $id: UUID!, $name: String!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
   }
   pipeline_insert(data: { id: $id, workspaceId: $workspaceId, name: $name })
 }
 
 mutation RenamePipeline($workspaceId: UUID!, $id: UUID!, $name: String!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
   }
   pipeline_updateMany(
     where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } }
@@ -51,8 +56,9 @@ mutation UpsertStage(
   $kind: StageKind!
 ) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
     pipelines(where: { id: { eq: $pipelineId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "El pipeline no es de este workspace.") { id }
   }
@@ -62,8 +68,9 @@ mutation UpsertStage(
 # Borra las etapas del pipeline que ya no están en la lista.
 mutation DeleteStagesNotIn($workspaceId: UUID!, $pipelineId: UUID!, $keepIds: [UUID!]!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
     pipelines(where: { id: { eq: $pipelineId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "El pipeline no es de este workspace.") { id }
   }
@@ -72,8 +79,9 @@ mutation DeleteStagesNotIn($workspaceId: UUID!, $pipelineId: UUID!, $keepIds: [U
 
 mutation DeletePipeline($workspaceId: UUID!, $id: UUID!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
   }
   pipeline_deleteMany(where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } })
 }
@@ -138,6 +146,15 @@ mutation UpdateOpportunity(
   query @redact {
     workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
       @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    mine: opportunities(
+      where: {
+        _and: [
+          { id: { eq: $id } }
+          { workspaceId: { eq: $workspaceId } }
+          { _or: [{ ownerId: { eq_expr: "auth.uid" } }, { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }] }
+        ]
+      }
+    ) @check(expr: "this.size() == 1", message: "Esta oportunidad no está asignada a ti.") { id }
   }
   opportunity_updateMany(
     where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } }
@@ -150,7 +167,7 @@ mutation UpdateOpportunity(
     }
   )
   contact_updateMany(
-    where: { id: { eq: $contactId }, workspaceId: { eq: $workspaceId } }
+    where: { id: { eq: $contactId }, workspaceId: { eq: $workspaceId }, opportunities_on_contact: { exist: { id: { eq: $id } } } }
     data: { name: $name, company: $company, phone: $phone, email: $email }
   )
 }
@@ -159,6 +176,15 @@ mutation MoveOpportunity($workspaceId: UUID!, $id: UUID!, $stageId: UUID!) @auth
   query @redact {
     workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
       @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    mine: opportunities(
+      where: {
+        _and: [
+          { id: { eq: $id } }
+          { workspaceId: { eq: $workspaceId } }
+          { _or: [{ ownerId: { eq_expr: "auth.uid" } }, { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }] }
+        ]
+      }
+    ) @check(expr: "this.size() == 1", message: "Esta oportunidad no está asignada a ti.") { id }
   }
   opportunity_updateMany(
     where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } }
@@ -179,8 +205,15 @@ mutation AddActivity(
   query @redact {
     workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
       @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
-    opportunities(where: { id: { eq: $opportunityId }, workspaceId: { eq: $workspaceId } })
-      @check(expr: "this.size() == 1", message: "La oportunidad no es de este workspace.") { id }
+    mine: opportunities(
+      where: {
+        _and: [
+          { id: { eq: $opportunityId } }
+          { workspaceId: { eq: $workspaceId } }
+          { _or: [{ ownerId: { eq_expr: "auth.uid" } }, { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }] }
+        ]
+      }
+    ) @check(expr: "this.size() == 1", message: "Esta oportunidad no está asignada a ti.") { id }
   }
   opportunityActivity_insert(
     data: {
@@ -200,6 +233,15 @@ mutation DeleteOpportunity($workspaceId: UUID!, $id: UUID!) @auth(level: USER) @
   query @redact {
     workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
       @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    mine: opportunities(
+      where: {
+        _and: [
+          { id: { eq: $id } }
+          { workspaceId: { eq: $workspaceId } }
+          { _or: [{ ownerId: { eq_expr: "auth.uid" } }, { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }] }
+        ]
+      }
+    ) @check(expr: "this.size() == 1", message: "Esta oportunidad no está asignada a ti.") { id }
   }
   opportunity_deleteMany(where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } })
 }
@@ -216,8 +258,9 @@ mutation UpsertAutomation(
   $triggerStageId: UUID
 ) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
     pipelines(where: { id: { eq: $triggerPipelineId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "El pipeline no es de este workspace.") { id }
     other: automations(where: { id: { eq: $id }, workspaceId: { ne: $workspaceId } })
@@ -240,8 +283,9 @@ mutation UpsertAutomation(
 # Al guardar una regla se reemplazan todos sus pasos.
 mutation ClearAutomationSteps($workspaceId: UUID!, $automationId: UUID!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
     automations(where: { id: { eq: $automationId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "La automatización no es de este workspace.") { id }
   }
@@ -262,8 +306,9 @@ mutation InsertAutomationStep(
   $emailBody: String
 ) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
     automations(where: { id: { eq: $automationId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "La automatización no es de este workspace.") { id }
   }
@@ -285,8 +330,9 @@ mutation InsertAutomationStep(
 
 mutation SetAutomationActive($workspaceId: UUID!, $id: UUID!, $active: Boolean!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
   }
   automation_updateMany(
     where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } }
@@ -296,8 +342,9 @@ mutation SetAutomationActive($workspaceId: UUID!, $id: UUID!, $active: Boolean!)
 
 mutation DeleteAutomation($workspaceId: UUID!, $id: UUID!) @auth(level: USER) @transaction {
   query @redact {
-    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
-      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
   }
   automation_deleteMany(where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } })
 }
@@ -319,8 +366,15 @@ mutation CreateRun(
   query @redact {
     workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
       @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
-    opportunities(where: { id: { eq: $opportunityId }, workspaceId: { eq: $workspaceId } })
-      @check(expr: "this.size() == 1", message: "La oportunidad no es de este workspace.") { id }
+    mine: opportunities(
+      where: {
+        _and: [
+          { id: { eq: $opportunityId } }
+          { workspaceId: { eq: $workspaceId } }
+          { _or: [{ ownerId: { eq_expr: "auth.uid" } }, { workspace: { workspaceMembers_on_workspace: { exist: { userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } } } } }] }
+        ]
+      }
+    ) @check(expr: "this.size() == 1", message: "Esta oportunidad no está asignada a ti.") { id }
   }
   automationRun_insert(
     data: {
@@ -370,4 +424,106 @@ mutation AddRunLog(
       @check(expr: "this.size() == 1", message: "La ejecución no es de este workspace.") { id }
   }
   automationRunLog_insert(data: { runId: $runId, at: $at, stepIndex: $stepIndex, text: $text })
+}
+
+# ---------- Asignación ----------
+
+# Cambia el responsable de una oportunidad. Solo administradores, y el
+# nuevo responsable debe ser miembro del workspace.
+mutation AssignOpportunity($workspaceId: UUID!, $id: UUID!, $ownerId: String!) @auth(level: USER) @transaction {
+  query @redact {
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    target: workspaceMember(key: { workspaceId: $workspaceId, userId: $ownerId })
+      @check(expr: "this != null", message: "Esa persona no es del equipo.") { role }
+  }
+  opportunity_updateMany(
+    where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } }
+    data: { ownerId: $ownerId, updatedAt_expr: "request.time" }
+  )
+}
+
+# ---------- Equipo ----------
+
+# Invita por correo con rol ADMIN. (El rol va fijo: nunca se invita a un OWNER.)
+mutation InviteAdmin($workspaceId: UUID!, $email: String!) @auth(level: USER) @transaction {
+  query @redact {
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+  }
+  invitation_upsert(data: { workspaceId: $workspaceId, email: $email, role: ADMIN, invitedById_expr: "auth.uid" })
+}
+
+# Invita por correo con rol SALES. (El rol va fijo: nunca se invita a un OWNER.)
+mutation InviteSales($workspaceId: UUID!, $email: String!) @auth(level: USER) @transaction {
+  query @redact {
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+  }
+  invitation_upsert(data: { workspaceId: $workspaceId, email: $email, role: SALES, invitedById_expr: "auth.uid" })
+}
+
+mutation RevokeInvitation($workspaceId: UUID!, $email: String!) @auth(level: USER) @transaction {
+  query @redact {
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+  }
+  invitation_delete(key: { workspaceId: $workspaceId, email: $email })
+}
+
+# Pasa un miembro a ADMIN. El propietario no se toca.
+mutation SetMemberAdmin($workspaceId: UUID!, $userId: String!) @auth(level: USER) @transaction {
+  query @redact {
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    target: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq: $userId }, role: { ne: OWNER } }
+    ) @check(expr: "this.size() == 1", message: "No se puede cambiar el rol del propietario.") { role }
+  }
+  workspaceMember_update(key: { workspaceId: $workspaceId, userId: $userId }, data: { role: ADMIN })
+}
+
+# Pasa un miembro a SALES. El propietario no se toca.
+mutation SetMemberSales($workspaceId: UUID!, $userId: String!) @auth(level: USER) @transaction {
+  query @redact {
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    target: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq: $userId }, role: { ne: OWNER } }
+    ) @check(expr: "this.size() == 1", message: "No se puede cambiar el rol del propietario.") { role }
+  }
+  workspaceMember_update(key: { workspaceId: $workspaceId, userId: $userId }, data: { role: SALES })
+}
+
+# Saca a un miembro (no al propietario). Sus leads quedan para reasignar.
+mutation RemoveMember($workspaceId: UUID!, $userId: String!) @auth(level: USER) @transaction {
+  query @redact {
+    admin: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
+    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    target: workspaceMembers(
+      where: { workspaceId: { eq: $workspaceId }, userId: { eq: $userId }, role: { ne: OWNER } }
+    ) @check(expr: "this.size() == 1", message: "No se puede sacar al propietario.") { role }
+  }
+  workspaceMember_delete(key: { workspaceId: $workspaceId, userId: $userId })
+}
+
+# La persona invitada acepta: valida que la invitación sea para su correo
+# verificado y con ese rol, crea su perfil y la une al workspace.
+mutation AcceptInvitation($workspaceId: UUID!, $role: MemberRole!, $displayName: String!)
+  @auth(level: USER_EMAIL_VERIFIED) @transaction {
+  query @redact {
+    invitations(
+      where: { workspaceId: { eq: $workspaceId }, email: { eq_expr: "auth.token.email" }, role: { eq: $role } }
+    ) @check(expr: "this.size() == 1", message: "La invitación ya no existe.") { email }
+  }
+  user_upsert(data: { id_expr: "auth.uid", displayName: $displayName, email_expr: "auth.token.email" })
+  workspaceMember_upsert(data: { workspaceId: $workspaceId, userId_expr: "auth.uid", role: $role })
+  invitation_deleteMany(where: { workspaceId: { eq: $workspaceId }, email: { eq_expr: "auth.token.email" } })
 }

@@ -18,7 +18,7 @@ const _server = QueryFetchPolicy.serverOnly;
 /// Pipelines y etapas en Firebase SQL Connect.
 class PipelineRemoteRepository implements PipelineRepository {
   PipelineRemoteRepository(this._crm, this._ws) {
-    _cache = LiveCache(_fetch);
+    _cache = LiveCache(_fetch, pollEvery: const Duration(seconds: 60));
   }
 
   final dc.CrmConnector _crm;
@@ -115,7 +115,10 @@ class OpportunityRemoteRepository implements OpportunityRepository {
   final _writes = SerialQueue();
 
   LiveCache<List<Opportunity>> _cacheFor(String pipelineId) =>
-      _byPipeline.putIfAbsent(pipelineId, () => LiveCache(() => _fetch(pipelineId)));
+      _byPipeline.putIfAbsent(
+        pipelineId,
+        () => LiveCache(() => _fetch(pipelineId), pollEvery: const Duration(seconds: 15)),
+      );
 
   Future<List<Opportunity>> _fetch(String pipelineId) async {
     final res = await _crm
@@ -135,6 +138,8 @@ class OpportunityRemoteRepository implements OpportunityRepository {
           createdAt: o.createdAt,
           stageChangedAt: o.stageChangedAt,
           contactId: o.contact.id,
+          ownerId: o.owner?.id,
+          ownerName: o.owner?.displayName ?? '',
           contact: Contact(
             name: o.contact.name,
             company: o.contact.company ?? '',
@@ -167,6 +172,8 @@ class OpportunityRemoteRepository implements OpportunityRepository {
     required String contactId,
     required Contact contact,
     required List<Activity> activity,
+    String? ownerId,
+    String ownerName = '',
   }) {
     _contactIds[id] = contactId;
     return Opportunity(
@@ -181,6 +188,8 @@ class OpportunityRemoteRepository implements OpportunityRepository {
       createdAt: createdAt.toDateTime(),
       stageChangedAt: stageChangedAt.toDateTime(),
       activity: activity,
+      ownerId: ownerId,
+      ownerName: ownerName,
     );
   }
 
@@ -219,6 +228,8 @@ class OpportunityRemoteRepository implements OpportunityRepository {
       createdAt: o.createdAt,
       stageChangedAt: o.stageChangedAt,
       contactId: o.contact.id,
+      ownerId: o.owner?.id,
+      ownerName: o.owner?.displayName ?? '',
       contact: Contact(
         name: o.contact.name,
         company: o.contact.company ?? '',
@@ -238,7 +249,8 @@ class OpportunityRemoteRepository implements OpportunityRepository {
   }
 
   @override
-  Future<Opportunity> save(Opportunity o) => _writes.run(() async {
+  Future<Opportunity> save(Opportunity input) => _writes.run(() async {
+        var o = input;
         final ws = _ws.id;
         final prev = _cached(o.id);
         final List<Activity> fresh;
@@ -262,6 +274,8 @@ class OpportunityRemoteRepository implements OpportunityRepository {
               .email(_nullIfEmpty(o.contact.email))
               .execute();
           _contactIds[o.id] = contactId;
+          // El servidor deja como responsable a quien la crea.
+          o = o.copyWith(ownerId: () => _ws.userId, ownerName: o.ownerName);
           if (o.scheduledAt != null) await _update(ws, o);
           // La mutación ya escribe "Oportunidad creada".
           fresh = o.activity.where((a) => a.type != ActivityType.created).toList();
@@ -320,6 +334,19 @@ class OpportunityRemoteRepository implements OpportunityRepository {
         .scheduledAt(o.scheduledAt == null ? null : Timestamp.fromJson(o.scheduledAt!.toUtc().toIso8601String()))
         .execute();
   }
+
+  @override
+  Future<Opportunity> assign(String id, {required String ownerId, required String ownerName}) =>
+      _writes.run(() async {
+        await _crm.assignOpportunity(workspaceId: _ws.id, id: id, ownerId: ownerId).execute();
+        final current = _cached(id) ?? await getById(id);
+        final updated = current.copyWith(ownerId: () => ownerId, ownerName: ownerName);
+        final cache = _cacheFor(updated.pipelineId);
+        cache.set([
+          for (final o in cache.valueOrNull ?? const <Opportunity>[]) o.id == id ? updated : o,
+        ]);
+        return updated;
+      });
 
   @override
   Future<void> delete(String id) => _writes.run(() async {

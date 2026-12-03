@@ -31,7 +31,9 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
     required DeleteOpportunity deleteOpportunity,
     required WatchExchangeRate watchExchangeRate,
     required SetExchangeRate setExchangeRate,
-  })  : _watchRate = watchExchangeRate,
+    required AssignOpportunity assignOpportunity,
+  })  : _assign = assignOpportunity,
+        _watchRate = watchExchangeRate,
         _setRate = setExchangeRate,
         _watchPipelines = watchPipelines,
         _watchOpportunities = watchOpportunities,
@@ -53,7 +55,12 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
     on<BoardExchangeRateArrived>(_onRateArrived);
     on<BoardCurrencyChanged>(_onCurrencyChanged);
     on<BoardExchangeRateSubmitted>(_onRateSubmitted);
+    on<BoardOwnerFilterChanged>(_onOwnerFilter);
+    on<BoardOpportunityAssigned>(_onAssigned);
   }
+
+  final AssignOpportunity _assign;
+  OwnerFilter _ownerFilter = const OwnerFilter.all();
 
   final WatchExchangeRate _watchRate;
   final SetExchangeRate _setRate;
@@ -110,6 +117,7 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
         opportunities: const [],
         displayCurrency: _display,
         rate: _rate,
+        ownerFilter: _ownerFilter,
       ));
     }
   }
@@ -231,6 +239,26 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
     emit(result.fold(
       (f) => s.copyWith(notice: _notice(f.message, error: true)),
       (r) => s.copyWith(notice: _notice('Tasa actualizada: 1 USD = ${formatMoney(r.copPerUsd, 'COP')}')),
+    ));
+  }
+
+  void _onOwnerFilter(BoardOwnerFilterChanged event, Emitter<BoardState> emit) {
+    _ownerFilter = event.filter;
+    final s = state;
+    if (s is BoardLoaded) emit(s.copyWith(ownerFilter: event.filter));
+  }
+
+  Future<void> _onAssigned(BoardOpportunityAssigned event, Emitter<BoardState> emit) async {
+    final result = await _assign((
+      opportunityId: event.opportunityId,
+      ownerId: event.ownerId,
+      ownerName: event.ownerName,
+    ));
+    final s = state;
+    if (s is! BoardLoaded) return;
+    emit(result.fold(
+      (f) => s.copyWith(notice: _notice(f.message, error: true)),
+      (o) => s.copyWith(notice: _notice('Asignada a ${event.ownerName}')),
     ));
   }
 

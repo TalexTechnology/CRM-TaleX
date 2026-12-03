@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
+import '../../../../app/widgets/role_scope.dart';
+import '../../../team/presentation/widgets/owner_picker.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../currency/domain/entities/money.dart';
 import '../../domain/entities/activity.dart';
@@ -166,6 +168,20 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
                       onCopy: () => _copy('Correo', o.contact.email),
                     ),
                   const SizedBox(height: 18),
+                  if (RoleScope.isAdmin(context)) ...[
+                    FieldLabel(
+                      'Vendedor responsable',
+                      child: OwnerPicker(
+                        value: o.ownerId,
+                        onChanged: (m) => context.read<BoardBloc>().add(BoardOpportunityAssigned(
+                              opportunityId: o.id,
+                              ownerId: m.userId,
+                              ownerName: m.label,
+                            )),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   FieldLabel(
                     'Etapa del pipeline',
                     child: DropdownButtonFormField<String>(

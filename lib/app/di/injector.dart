@@ -8,6 +8,10 @@ import '../../features/auth/domain/entities/session_entities.dart';
 import '../../features/auth/domain/repositories/auth_repositories.dart';
 import '../../features/auth/domain/usecases/session_usecases.dart';
 import '../../features/auth/presentation/bloc/session_bloc.dart';
+import '../../features/team/data/team_remote_repository.dart';
+import '../../features/team/domain/repositories/team_repository.dart';
+import '../../features/team/domain/usecases/team_usecases.dart';
+import '../../features/team/presentation/bloc/team_bloc.dart';
 
 import '../../core/events/domain_event.dart';
 import '../../features/automation/data/gateways/console_messaging_gateway.dart';
@@ -54,6 +58,10 @@ Future<void> configureDependencies() async {
     ..registerFactory(() => SignOut(sl()))
     ..registerFactory(() => GetMyWorkspaces(sl()))
     ..registerFactory(() => CreateWorkspace(sl()))
+    ..registerFactory(() => GetMyInvitations(sl()))
+    ..registerFactory(() => AcceptInvitation(sl()))
+    ..registerFactory(() => SendEmailVerification(sl()))
+    ..registerFactory(() => ReloadUser(sl()))
     ..registerFactory(() => SessionBloc(
           watchUser: sl(),
           signIn: sl(),
@@ -61,6 +69,10 @@ Future<void> configureDependencies() async {
           signOut: sl(),
           myWorkspaces: sl(),
           createWorkspace: sl(),
+          myInvitations: sl(),
+          acceptInvitation: sl(),
+          sendVerification: sl(),
+          reloadUser: sl(),
           scope: sl(),
         ));
 
@@ -83,7 +95,17 @@ Future<void> configureDependencies() async {
     ..registerFactory(() => UpdateOpportunity(sl()))
     ..registerFactory(() => MoveOpportunity(sl(), sl(), sl()))
     ..registerFactory(() => LogActivity(sl()))
-    ..registerFactory(() => DeleteOpportunity(sl()));
+    ..registerFactory(() => DeleteOpportunity(sl()))
+    ..registerFactory(() => AssignOpportunity(sl()));
+
+  // Casos de uso: equipo
+  sl
+    ..registerFactory(() => WatchMembers(sl()))
+    ..registerFactory(() => WatchInvitations(sl()))
+    ..registerFactory(() => InviteMember(sl()))
+    ..registerFactory(() => RevokeInvitation(sl()))
+    ..registerFactory(() => ChangeMemberRole(sl()))
+    ..registerFactory(() => RemoveMember(sl()));
 
   // Casos de uso: automatización
   sl
@@ -105,6 +127,15 @@ Future<void> configureDependencies() async {
           deleteOpportunity: sl(),
           watchExchangeRate: sl(),
           setExchangeRate: sl(),
+          assignOpportunity: sl(),
+        ))
+    ..registerFactory(() => TeamBloc(
+          watchMembers: sl(),
+          watchInvitations: sl(),
+          invite: sl(),
+          revoke: sl(),
+          changeRole: sl(),
+          remove: sl(),
         ))
     ..registerFactory(() => PipelinesBloc(
           watchPipelines: sl(),
@@ -150,6 +181,10 @@ void _registerWorkspaceScoped() {
     ..registerLazySingleton<ExchangeRateRepository>(
       () => ExchangeRateRemoteRepository(sl(), sl()),
       dispose: (r) => (r as ExchangeRateRemoteRepository).dispose(),
+    )
+    ..registerLazySingleton<TeamRepository>(
+      () => TeamRemoteRepository(sl(), sl()),
+      dispose: (r) => (r as TeamRemoteRepository).dispose(),
     );
 
   // Motor de reglas: uno solo, vivo toda la app.
@@ -172,9 +207,9 @@ class _WorkspaceScope implements WorkspaceScope {
   bool _open = false;
 
   @override
-  Future<void> enter(WorkspaceInfo workspace) async {
+  Future<void> enter(WorkspaceInfo workspace, AuthUser user) async {
     if (_open) await leave();
-    sl<WorkspaceContext>().set(id: workspace.id, name: workspace.name);
+    sl<WorkspaceContext>().set(id: workspace.id, name: workspace.name, userId: user.uid, role: workspace.role);
     sl<AutomationEngine>().start();
     _open = true;
   }
@@ -189,6 +224,7 @@ class _WorkspaceScope implements WorkspaceScope {
     await sl.resetLazySingleton<AutomationRepository>();
     await sl.resetLazySingleton<AutomationRunRepository>();
     await sl.resetLazySingleton<ExchangeRateRepository>();
+    await sl.resetLazySingleton<TeamRepository>();
     sl<WorkspaceContext>().clear();
   }
 }

@@ -6,4 +6,7 @@ abstract interface class OpportunityRepository {
   Future<Opportunity> getById(String id);
   Future<Opportunity> save(Opportunity opportunity);
   Future<void> delete(String id);
+
+  /// Cambia el vendedor responsable.
+  Future<Opportunity> assign(String id, {required String ownerId, required String ownerName});
 }
