@@ -1,0 +1,6 @@
+name: talex_bloc_annotations
+description: Anotaciones para generar map/maybeMap/mapOrNull en estados y eventos de BLoC.
+version: 1.0.0
+publish_to: none
+environment:
+  sdk: ^3.14.0

@@ -1,0 +1,5 @@
+connectorId: crm
+generate:
+  dartSdk:
+    outputDir: ../../lib/core/dataconnect/generated
+    package: crm
