@@ -11,6 +11,7 @@ import 'di/injector.dart';
 import 'shell/app_shell.dart';
 import 'theme/app_theme.dart';
 import 'theme/tokens.dart';
+import 'widgets/brand.dart';
 import 'widgets/role_scope.dart';
 
 class TalexApp extends StatelessWidget {
@@ -29,9 +30,18 @@ class TalexApp extends StatelessWidget {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: BlocBuilder<SessionBloc, SessionState>(
           builder: (context, state) => state.map(
-            loading: (_) => const Scaffold(
+            loading: (_) => Scaffold(
               backgroundColor: Tx.paper,
-              body: Center(child: CircularProgressIndicator()),
+              body: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Brand.mark(size: 72),
+                    const SizedBox(height: 24),
+                    const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4)),
+                  ],
+                ),
+              ),
             ),
             signedOut: (s) => SignInPage(state: s),
             needsWorkspace: (s) => CreateWorkspacePage(state: s),

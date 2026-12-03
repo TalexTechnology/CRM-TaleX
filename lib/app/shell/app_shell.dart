@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/presentation/bloc/session_bloc.dart';
@@ -11,12 +10,13 @@ import '../../core/session/member_role.dart';
 import '../../features/team/presentation/pages/team_page.dart';
 import '../theme/tokens.dart';
 import '../widgets/role_scope.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 
 enum Section {
   board('Oportunidades', 'oportunidades', Icons.view_kanban_outlined),
   pipelines('Pipelines', 'pipelines', Icons.account_tree_outlined, adminOnly: true),
-  automations('Automatizaciones', 'automatizaciones', Icons.bolt_outlined, adminOnly: true),
+  automations('Automatizaciones', 'automatizaciones', Icons.bolt_outlined),
   team('Equipo', 'equipo', Icons.group_outlined, adminOnly: true);
 
   const Section(this.label, this.slug, this.icon, {this.adminOnly = false});
@@ -101,11 +101,9 @@ class _Sidebar extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 0 : 10),
-            child: Text(
-              compact ? 'Tx' : 'TaleX',
-              textAlign: compact ? TextAlign.center : TextAlign.start,
-              style: GoogleFonts.getFont(Tx.display,
-                  fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -1.2, color: Colors.white),
+            child: Align(
+              alignment: compact ? Alignment.center : Alignment.centerLeft,
+              child: compact ? Brand.mark(size: 38, onDark: true) : Brand.wordmark(height: 34, onDark: true),
             ),
           ),
           const SizedBox(height: 36),

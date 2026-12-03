@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens.dart';
+import '../../../../app/widgets/brand.dart';
 import '../bloc/session_bloc.dart';
 
 /// Marco común: franja de marca a la izquierda, formulario a la derecha.
@@ -25,10 +26,8 @@ class _AuthFrame extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!wide) ...[
-                Text('TaleX',
-                    style: GoogleFonts.getFont(Tx.display,
-                        fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -1.2, color: Tx.ink)),
-                const SizedBox(height: 28),
+                Align(alignment: Alignment.centerLeft, child: Brand.wordmark(height: 40)),
+                const SizedBox(height: 32),
               ],
               Text(title, style: t.headlineSmall),
               const SizedBox(height: 6),
@@ -52,9 +51,7 @@ class _AuthFrame extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('TaleX',
-                          style: GoogleFonts.getFont(Tx.display,
-                              fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1.4, color: Colors.white)),
+                      Brand.wordmark(height: 44, onDark: true),
                       const Spacer(),
                       Text('Cada lead en su etapa.\nCada seguimiento, a tiempo.',
                           style: GoogleFonts.getFont(Tx.display,

@@ -1,7 +1,7 @@
 # Todas las escrituras exigen sesión. Las que tocan un workspace verifican
 # primero (en la misma transacción) que el usuario sea miembro.
 # Roles: OWNER y ADMIN configuran todo y ven todos los leads.
-# SALES solo trabaja las oportunidades que tiene asignadas.
+# SALES solo trabaja las oportunidades que tiene asignadas y puede crear reglas.
 
 # Primer ingreso: crea el perfil, el workspace y al usuario como OWNER.
 mutation BootstrapWorkspace(
@@ -247,6 +247,7 @@ mutation DeleteOpportunity($workspaceId: UUID!, $id: UUID!) @auth(level: USER) @
 }
 
 # ---------- Automatizaciones ----------
+# Cualquier miembro (también SALES) crea, edita, activa y borra reglas.
 
 mutation UpsertAutomation(
   $workspaceId: UUID!
@@ -258,9 +259,8 @@ mutation UpsertAutomation(
   $triggerStageId: UUID
 ) @auth(level: USER) @transaction {
   query @redact {
-    admin: workspaceMembers(
-      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
-    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
+      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
     pipelines(where: { id: { eq: $triggerPipelineId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "El pipeline no es de este workspace.") { id }
     other: automations(where: { id: { eq: $id }, workspaceId: { ne: $workspaceId } })
@@ -283,9 +283,8 @@ mutation UpsertAutomation(
 # Al guardar una regla se reemplazan todos sus pasos.
 mutation ClearAutomationSteps($workspaceId: UUID!, $automationId: UUID!) @auth(level: USER) @transaction {
   query @redact {
-    admin: workspaceMembers(
-      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
-    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
+      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
     automations(where: { id: { eq: $automationId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "La automatización no es de este workspace.") { id }
   }
@@ -306,9 +305,8 @@ mutation InsertAutomationStep(
   $emailBody: String
 ) @auth(level: USER) @transaction {
   query @redact {
-    admin: workspaceMembers(
-      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
-    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
+      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
     automations(where: { id: { eq: $automationId }, workspaceId: { eq: $workspaceId } })
       @check(expr: "this.size() == 1", message: "La automatización no es de este workspace.") { id }
   }
@@ -330,9 +328,8 @@ mutation InsertAutomationStep(
 
 mutation SetAutomationActive($workspaceId: UUID!, $id: UUID!, $active: Boolean!) @auth(level: USER) @transaction {
   query @redact {
-    admin: workspaceMembers(
-      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
-    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
+      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
   }
   automation_updateMany(
     where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } }
@@ -342,9 +339,8 @@ mutation SetAutomationActive($workspaceId: UUID!, $id: UUID!, $active: Boolean!)
 
 mutation DeleteAutomation($workspaceId: UUID!, $id: UUID!) @auth(level: USER) @transaction {
   query @redact {
-    admin: workspaceMembers(
-      where: { workspaceId: { eq: $workspaceId }, userId: { eq_expr: "auth.uid" }, role: { in: [OWNER, ADMIN] } }
-    ) @check(expr: "this.size() == 1", message: "Solo un administrador puede hacer esto.") { role }
+    workspaceMember(key: { workspaceId: $workspaceId, userId_expr: "auth.uid" })
+      @check(expr: "this != null", message: "No tienes acceso a este workspace.") { role }
   }
   automation_deleteMany(where: { id: { eq: $id }, workspaceId: { eq: $workspaceId } })
 }
