@@ -53,6 +53,8 @@ class BoardLoaded extends BoardState {
     this.query = '',
     this.selectedId,
     this.notice,
+    this.displayCurrency = Currency.usd,
+    this.rate,
   });
 
   final List<Pipeline> pipelines;
@@ -61,6 +63,27 @@ class BoardLoaded extends BoardState {
   final String query;
   final String? selectedId;
   final BoardNotice? notice;
+
+  /// Moneda en la que se muestran todos los valores.
+  final Currency displayCurrency;
+
+  /// Null hasta que llega la tasa: se muestra cada valor en su moneda.
+  final ExchangeRate? rate;
+
+  /// Valor de [o] en la moneda elegida.
+  double valueOf(Opportunity o) {
+    final from = Currency.fromCode(o.currency);
+    final r = rate;
+    if (r == null) return o.value;
+    return r.convert(o.value, from, displayCurrency);
+  }
+
+  /// Texto del valor de [o] en la moneda elegida.
+  String priceOf(Opportunity o) => rate == null
+      ? formatMoney(o.value, o.currency)
+      : formatMoney(valueOf(o), displayCurrency.code);
+
+  String format(double amount) => formatMoney(amount, displayCurrency.code);
 
   Pipeline get pipeline => pipelines.firstWhere((p) => p.id == pipelineId);
 
@@ -83,7 +106,7 @@ class BoardLoaded extends BoardState {
       for (final stage in pipeline.stages)
         () {
           final items = visible.where((o) => o.stageId == stage.id).toList();
-          return StageColumn(stage, items, items.fold(0.0, (t, o) => t + o.value));
+          return StageColumn(stage, items, items.fold(0.0, (t, o) => t + valueOf(o)));
         }(),
     ];
   }
@@ -91,11 +114,11 @@ class BoardLoaded extends BoardState {
   double get openValue => opportunities
       .where((o) => pipeline.stageById(o.stageId)?.kind != StageKind.lost &&
           pipeline.stageById(o.stageId)?.kind != StageKind.won)
-      .fold(0.0, (t, o) => t + o.value);
+      .fold(0.0, (t, o) => t + valueOf(o));
 
   double get wonValue => opportunities
       .where((o) => pipeline.stageById(o.stageId)?.kind == StageKind.won)
-      .fold(0.0, (t, o) => t + o.value);
+      .fold(0.0, (t, o) => t + valueOf(o));
 
   BoardLoaded copyWith({
     List<Pipeline>? pipelines,
@@ -104,6 +127,8 @@ class BoardLoaded extends BoardState {
     String? query,
     String? Function()? selectedId,
     BoardNotice? notice,
+    Currency? displayCurrency,
+    ExchangeRate? rate,
   }) =>
       BoardLoaded(
         pipelines: pipelines ?? this.pipelines,
@@ -112,8 +137,11 @@ class BoardLoaded extends BoardState {
         query: query ?? this.query,
         selectedId: selectedId != null ? selectedId() : this.selectedId,
         notice: notice ?? this.notice,
+        displayCurrency: displayCurrency ?? this.displayCurrency,
+        rate: rate ?? this.rate,
       );
 
   @override
-  List<Object?> get props => [pipelines, pipelineId, opportunities, query, selectedId, notice];
+  List<Object?> get props =>
+      [pipelines, pipelineId, opportunities, query, selectedId, notice, displayCurrency, rate];
 }

@@ -1,6 +1,5 @@
 import '../../../../core/error/failure.dart';
 import '../../../../core/utils/json_table.dart';
-import 'seed_data.dart';
 
 /// Contrato de la fuente. Hoy memoria; mañana `PipelineRemoteDataSource`.
 abstract interface class PipelineDataSource {
@@ -18,9 +17,12 @@ abstract interface class PipelineDataSource {
 }
 
 class PipelineLocalDataSource implements PipelineDataSource {
-  PipelineLocalDataSource()
-      : _pipelines = JsonTable(SeedData.pipelines()),
-        _opps = JsonTable(SeedData.opportunities());
+  /// Arranca vacía. Los tests pasan datos de ejemplo.
+  PipelineLocalDataSource({
+    Iterable<Map<String, dynamic>> pipelines = const [],
+    Iterable<Map<String, dynamic>> opportunities = const [],
+  })  : _pipelines = JsonTable(pipelines),
+        _opps = JsonTable(opportunities);
 
   final JsonTable _pipelines;
   final JsonTable _opps;

@@ -1,4 +1,7 @@
 import 'package:crm_talex/core/events/domain_event.dart';
+import 'package:crm_talex/features/currency/data/repositories/exchange_rate_repository_impl.dart';
+import 'package:crm_talex/features/currency/domain/entities/money.dart';
+import 'package:crm_talex/features/currency/domain/usecases/exchange_rate_usecases.dart';
 import 'package:crm_talex/features/pipeline/data/datasources/pipeline_local_datasource.dart';
 import 'package:crm_talex/features/pipeline/data/repositories/pipeline_repository_impl.dart';
 import 'package:crm_talex/features/pipeline/domain/usecases/opportunity_usecases.dart';
@@ -6,15 +9,21 @@ import 'package:crm_talex/features/pipeline/domain/usecases/pipeline_usecases.da
 import 'package:crm_talex/features/pipeline/presentation/bloc/board/board_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../fixtures/seed_data.dart';
+
 void main() {
   late BoardBloc bloc;
   late DomainEventBus bus;
 
   setUp(() {
-    final ds = PipelineLocalDataSource();
+    final ds = PipelineLocalDataSource(
+      pipelines: SeedData.pipelines(),
+      opportunities: SeedData.opportunities(),
+    );
     final pipelines = PipelineRepositoryImpl(ds);
     final opps = OpportunityRepositoryImpl(ds);
     bus = DomainEventBus();
+    final rates = ExchangeRateRepositoryImpl(initialCopPerUsd: 4000);
     bloc = BoardBloc(
       watchPipelines: WatchPipelines(pipelines),
       watchOpportunities: WatchOpportunities(opps),
@@ -22,6 +31,8 @@ void main() {
       updateOpportunity: UpdateOpportunity(opps),
       moveOpportunity: MoveOpportunity(opps, pipelines, bus),
       deleteOpportunity: DeleteOpportunity(opps),
+      watchExchangeRate: WatchExchangeRate(rates),
+      setExchangeRate: SetExchangeRate(rates),
     );
   });
 
@@ -76,5 +87,34 @@ void main() {
     final s = await bloc.stream.firstWhere((s) => s is BoardLoaded && s.query == 'innova');
     final all = (s as BoardLoaded).columns.expand((c) => c.items).toList();
     expect(all.single.contact.name, 'Tomás Valencia');
+  });
+
+  test('cambiar a COP convierte totales con la tasa', () async {
+    bloc.add(const BoardStarted());
+    final usd = await loaded();
+    // Nuevo lead: 1200 + 1500 + 1700 USD.
+    expect(usd.columns.first.total, 4400);
+
+    bloc.add(const BoardCurrencyChanged(Currency.cop));
+    final cop = await bloc.stream.firstWhere(
+      (s) => s is BoardLoaded && s.displayCurrency == Currency.cop,
+    ) as BoardLoaded;
+    expect(cop.columns.first.total, 4400 * 4000);
+    expect(cop.format(cop.columns.first.total), 'COP 17.600.000');
+
+    bloc.add(const BoardExchangeRateSubmitted(4200));
+    final updated = await bloc.stream.firstWhere(
+      (s) => s is BoardLoaded && s.rate?.copPerUsd == 4200,
+    ) as BoardLoaded;
+    expect(updated.columns.first.total, 4400 * 4200);
+  });
+
+  test('tasa en cero se rechaza', () async {
+    bloc.add(const BoardStarted());
+    await loaded();
+    bloc.add(const BoardExchangeRateSubmitted(0));
+    final s = await bloc.stream.firstWhere((s) => s is BoardLoaded && s.notice != null) as BoardLoaded;
+    expect(s.notice!.isError, isTrue);
+    expect(s.rate!.copPerUsd, 4000);
   });
 }

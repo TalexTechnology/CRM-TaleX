@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/auth/presentation/bloc/session_bloc.dart';
 import '../../features/automation/presentation/bloc/automations_bloc.dart';
 import '../../features/automation/presentation/pages/automations_page.dart';
 import '../../features/pipeline/presentation/pages/board_page.dart';
@@ -114,8 +115,48 @@ class _Sidebar extends StatelessWidget {
               );
             },
           ),
+          const SizedBox(height: 14),
+          const Divider(color: Colors.white12, height: 1),
+          const SizedBox(height: 10),
+          _Account(compact: compact),
         ],
       ),
+    );
+  }
+}
+
+/// Workspace activo + salir.
+class _Account extends StatelessWidget {
+  const _Account({required this.compact});
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final session = context.watch<SessionBloc>().state;
+    final (ws, email) = session.maybeMap(
+      ready: (s) => (s.workspace.name, s.user.email),
+      orElse: () => ('', ''),
+    );
+    final out = IconButton(
+      tooltip: 'Salir',
+      icon: const Icon(Icons.logout, size: 18, color: Colors.white60),
+      onPressed: () => context.read<SessionBloc>().add(const SessionSignOutRequested()),
+    );
+    if (compact) return Center(child: out);
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(ws, style: t.labelLarge?.copyWith(color: Colors.white), overflow: TextOverflow.ellipsis),
+              Text(email, style: t.bodySmall?.copyWith(color: Colors.white54), overflow: TextOverflow.ellipsis),
+            ],
+          ),
+        ),
+        out,
+      ],
     );
   }
 }

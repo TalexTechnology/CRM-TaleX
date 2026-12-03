@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../currency/domain/entities/money.dart';
 import '../bloc/board/board_bloc.dart';
 import '../widgets/new_opportunity_dialog.dart';
 import '../widgets/opportunity_panel.dart';
@@ -80,17 +81,24 @@ class _LoadedBoard extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _Figure(label: 'En juego', value: formatMoney(state.openValue), color: Tx.petrol),
+                          _Figure(label: 'En juego', value: state.format(state.openValue), color: Tx.petrol),
                           const SizedBox(width: 28),
-                          _Figure(label: 'Ganado', value: formatMoney(state.wonValue), color: Tx.brass),
+                          _Figure(label: 'Ganado', value: state.format(state.wonValue), color: Tx.brass),
                         ],
                       ),
                     ],
                   ),
-                  FilledButton.icon(
-                    onPressed: () => showNewOpportunityDialog(context, state.pipeline),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CurrencySwitch(state: state),
+                      const SizedBox(width: 16),
+                      FilledButton.icon(
+                    onPressed: () => showNewOpportunityDialog(context, state.pipeline, state.displayCurrency),
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Nueva oportunidad'),
+                  ),
+                    ],
                   ),
                 ],
               ),
@@ -127,6 +135,8 @@ class _LoadedBoard extends StatelessWidget {
                     column: columns[i],
                     maxTotal: maxTotal,
                     selectedId: state.selectedId,
+                    format: state.format,
+                    priceOf: state.priceOf,
                   ),
                 ),
               ),
@@ -201,6 +211,84 @@ class _PipelinePicker extends StatelessWidget {
           if (id != null) context.read<BoardBloc>().add(BoardPipelineSelected(id));
         },
       ),
+    );
+  }
+}
+
+/// Moneda en la que se ven los valores + tasa editable.
+class _CurrencySwitch extends StatelessWidget {
+  const _CurrencySwitch({required this.state});
+  final BoardLoaded state;
+
+  Future<void> _editRate(BuildContext context) async {
+    final bloc = context.read<BoardBloc>();
+    final current = state.rate?.copPerUsd ?? 0;
+    final controller = TextEditingController(text: current == 0 ? '' : current.toStringAsFixed(0));
+    final value = await showDialog<double>(
+      context: context,
+      builder: (ctx) {
+        void submit() => Navigator.pop(ctx, double.tryParse(controller.text.replaceAll(RegExp(r'[^0-9.]'), '')));
+        return AlertDialog(
+          title: const Text('Tasa de cambio'),
+          content: SizedBox(
+            width: 380,
+            child: FieldLabel(
+              'Cuántos pesos colombianos vale 1 dólar',
+              child: TextField(
+                controller: controller,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                onSubmitted: (_) => submit(),
+                decoration: const InputDecoration(prefixText: '1 USD = ', suffixText: 'COP'),
+              ),
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+          actions: [
+            OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            FilledButton(onPressed: submit, child: const Text('Guardar tasa')),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (value == null) return;
+    bloc.add(BoardExchangeRateSubmitted(value));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rate = state.rate;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (rate != null)
+          Tooltip(
+            message: 'Cambiar la tasa de cambio',
+            child: TextButton(
+              onPressed: () => _editRate(context),
+              style: TextButton.styleFrom(foregroundColor: Tx.inkSoft),
+              child: Text('1 USD = ${formatMoney(rate.copPerUsd, 'COP')}',
+                  style: const TextStyle(fontFeatures: Tx.tabular)),
+            ),
+          ),
+        const SizedBox(width: 6),
+        SegmentedButton<Currency>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            selectedBackgroundColor: Tx.petrol,
+            selectedForegroundColor: Colors.white,
+            side: const BorderSide(color: Tx.line),
+            visualDensity: VisualDensity.compact,
+          ),
+          segments: [
+            for (final c in Currency.values)
+              ButtonSegment(value: c, label: Text(c.code), tooltip: 'Ver valores en ${c.label.toLowerCase()}'),
+          ],
+          selected: {state.displayCurrency},
+          onSelectionChanged: (s) => context.read<BoardBloc>().add(BoardCurrencyChanged(s.first)),
+        ),
+      ],
     );
   }
 }

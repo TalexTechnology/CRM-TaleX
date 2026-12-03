@@ -10,6 +10,8 @@ import 'package:crm_talex/features/pipeline/domain/usecases/opportunity_usecases
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../fixtures/seed_data.dart';
+
 class _SpyGateway implements MessagingGateway {
   final whatsapps = <(String, String)>[];
 
@@ -33,8 +35,11 @@ void main() {
 
   setUp(() {
     bus = DomainEventBus();
-    final pds = PipelineLocalDataSource();
-    final ads = AutomationLocalDataSource();
+    final pds = PipelineLocalDataSource(
+      pipelines: SeedData.pipelines(),
+      opportunities: SeedData.opportunities(),
+    );
+    final ads = AutomationLocalDataSource(automations: SeedData.automations());
     final pipelines = PipelineRepositoryImpl(pds);
     opps = OpportunityRepositoryImpl(pds);
     runs = AutomationRunRepositoryImpl(ads);

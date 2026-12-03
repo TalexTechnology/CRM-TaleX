@@ -1,12 +1,14 @@
 import 'package:intl/intl.dart';
 
-final _money = NumberFormat.decimalPattern('es');
+final _cop = NumberFormat.decimalPatternDigits(locale: 'es', decimalDigits: 0);
+final _usd = NumberFormat.decimalPattern('es')..maximumFractionDigits = 2;
 final _day = DateFormat("EEE d 'de' MMM", 'es');
 final _time = DateFormat('HH:mm', 'es');
 final _stamp = DateFormat("d MMM, HH:mm:ss", 'es');
 
+/// COP sin decimales; USD hasta 2.
 String formatMoney(num value, [String currency = 'USD']) =>
-    '$currency ${_money.format(value)}';
+    '$currency ${(currency == 'COP' ? _cop : _usd).format(value)}';
 
 String formatDay(DateTime d) {
   final s = _day.format(d);

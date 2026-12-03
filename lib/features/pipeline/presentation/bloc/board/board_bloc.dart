@@ -4,8 +4,12 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:talex_bloc_annotations/talex_bloc_annotations.dart';
 
+import '../../../../../core/utils/formatters.dart';
+
 import '../../../../../core/error/result.dart';
 import '../../../../../core/usecase/usecase.dart';
+import '../../../../currency/domain/entities/money.dart';
+import '../../../../currency/domain/usecases/exchange_rate_usecases.dart';
 import '../../../domain/entities/opportunity.dart';
 import '../../../domain/entities/pipeline.dart';
 import '../../../domain/entities/stage.dart';
@@ -25,7 +29,11 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
     required UpdateOpportunity updateOpportunity,
     required MoveOpportunity moveOpportunity,
     required DeleteOpportunity deleteOpportunity,
-  })  : _watchPipelines = watchPipelines,
+    required WatchExchangeRate watchExchangeRate,
+    required SetExchangeRate setExchangeRate,
+  })  : _watchRate = watchExchangeRate,
+        _setRate = setExchangeRate,
+        _watchPipelines = watchPipelines,
         _watchOpportunities = watchOpportunities,
         _create = createOpportunity,
         _update = updateOpportunity,
@@ -42,7 +50,18 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
     on<BoardOpportunityCreated>(_onCreated);
     on<BoardOpportunitySaved>(_onSaved);
     on<BoardOpportunityDeleted>(_onDeleted);
+    on<BoardExchangeRateArrived>(_onRateArrived);
+    on<BoardCurrencyChanged>(_onCurrencyChanged);
+    on<BoardExchangeRateSubmitted>(_onRateSubmitted);
   }
+
+  final WatchExchangeRate _watchRate;
+  final SetExchangeRate _setRate;
+  StreamSubscription<ExchangeRate>? _rateSub;
+
+  // Se recuerdan aunque el tablero se recargue o quede vacío.
+  ExchangeRate? _rate;
+  Currency _display = Currency.usd;
 
   final WatchPipelines _watchPipelines;
   final WatchOpportunities _watchOpportunities;
@@ -59,6 +78,7 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
       BoardNotice(id: ++_noticeSeq, text: text, isError: error);
 
   void _onStarted(BoardStarted event, Emitter<BoardState> emit) {
+    _rateSub ??= _watchRate(const NoParams()).listen((r) => add(BoardExchangeRateArrived(r)));
     _pipelinesSub ??= _watchPipelines(const NoParams()).listen(
       (p) => add(BoardPipelinesArrived(p)),
       onError: (Object e) => add(BoardPipelinesArrived(const [], error: '$e')),
@@ -84,7 +104,13 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
       emit(current.copyWith(pipelines: pipelines));
     } else {
       _listenOpportunities(keepId);
-      emit(BoardLoaded(pipelines: pipelines, pipelineId: keepId, opportunities: const []));
+      emit(BoardLoaded(
+        pipelines: pipelines,
+        pipelineId: keepId,
+        opportunities: const [],
+        displayCurrency: _display,
+        rate: _rate,
+      ));
     }
   }
 
@@ -186,8 +212,31 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
     ));
   }
 
+  void _onRateArrived(BoardExchangeRateArrived event, Emitter<BoardState> emit) {
+    _rate = event.rate;
+    final s = state;
+    if (s is BoardLoaded) emit(s.copyWith(rate: event.rate));
+  }
+
+  void _onCurrencyChanged(BoardCurrencyChanged event, Emitter<BoardState> emit) {
+    _display = event.currency;
+    final s = state;
+    if (s is BoardLoaded) emit(s.copyWith(displayCurrency: event.currency));
+  }
+
+  Future<void> _onRateSubmitted(BoardExchangeRateSubmitted event, Emitter<BoardState> emit) async {
+    final result = await _setRate(event.copPerUsd);
+    final s = state;
+    if (s is! BoardLoaded) return;
+    emit(result.fold(
+      (f) => s.copyWith(notice: _notice(f.message, error: true)),
+      (r) => s.copyWith(notice: _notice('Tasa actualizada: 1 USD = ${formatMoney(r.copPerUsd, 'COP')}')),
+    ));
+  }
+
   @override
   Future<void> close() async {
+    await _rateSub?.cancel();
     await _pipelinesSub?.cancel();
     await _oppsSub?.cancel();
     return super.close();

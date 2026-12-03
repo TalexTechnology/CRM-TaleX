@@ -120,7 +120,12 @@ class AutomationsBloc extends Bloc<AutomationsEvent, AutomationsState> {
 
   void _onCreated(AutomationCreated e, Emitter<AutomationsState> emit) {
     final s = state;
-    if (s is! AutomationsLoaded || s.pipelines.isEmpty) return;
+    if (s is! AutomationsLoaded) return;
+    if (s.pipelines.isEmpty) {
+      return emit(s.copyWith(
+        notice: _notice('Crea un pipeline primero: las reglas se disparan por sus etapas.', error: true),
+      ));
+    }
     final p = s.pipelines.first;
     final draft = Automation(
       id: newId(),

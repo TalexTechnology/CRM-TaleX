@@ -45,13 +45,23 @@ class PipelineEditorBloc extends Bloc<PipelineEditorEvent, PipelineEditorState> 
 
   final SavePipeline _save;
 
+  /// Etapas sugeridas para un pipeline nuevo. Se pueden editar antes de crear.
+  static const suggestedStages = [
+    ('Nuevo lead', StageKind.open),
+    ('Contactado', StageKind.open),
+    ('Calificado', StageKind.open),
+    ('Llamada agendada', StageKind.open),
+    ('Asistió', StageKind.open),
+    ('No asistió', StageKind.risk),
+    ('Seguimiento', StageKind.open),
+    ('Cerrado', StageKind.won),
+  ];
+
   static Pipeline _blank() => Pipeline(
         id: newId(),
         name: '',
         stages: [
-          Stage(id: newId(), name: 'Nuevo lead'),
-          Stage(id: newId(), name: 'Contactado'),
-          Stage(id: newId(), name: 'Cerrado', kind: StageKind.won),
+          for (final (name, kind) in suggestedStages) Stage(id: newId(), name: name, kind: kind),
         ],
       );
 

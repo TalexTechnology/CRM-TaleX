@@ -85,3 +85,29 @@ class BoardOpportunityDeleted extends BoardEvent {
   @override
   List<Object?> get props => [opportunityId];
 }
+
+class BoardExchangeRateArrived extends BoardEvent {
+  const BoardExchangeRateArrived(this.rate);
+  final ExchangeRate rate;
+
+  @override
+  List<Object?> get props => [rate];
+}
+
+/// La persona cambia la moneda en la que ve los valores.
+class BoardCurrencyChanged extends BoardEvent {
+  const BoardCurrencyChanged(this.currency);
+  final Currency currency;
+
+  @override
+  List<Object?> get props => [currency];
+}
+
+/// La persona edita la tasa: pesos por dólar.
+class BoardExchangeRateSubmitted extends BoardEvent {
+  const BoardExchangeRateSubmitted(this.copPerUsd);
+  final double copPerUsd;
+
+  @override
+  List<Object?> get props => [copPerUsd];
+}

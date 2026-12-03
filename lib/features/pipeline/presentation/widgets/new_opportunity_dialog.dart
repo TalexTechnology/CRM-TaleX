@@ -3,22 +3,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
+import '../../../currency/domain/entities/money.dart';
 import '../../domain/entities/contact.dart';
 import '../../domain/entities/pipeline.dart';
 import '../../domain/usecases/opportunity_usecases.dart';
 import '../bloc/board/board_bloc.dart';
 
-Future<void> showNewOpportunityDialog(BuildContext context, Pipeline pipeline) {
+Future<void> showNewOpportunityDialog(BuildContext context, Pipeline pipeline, Currency currency) {
   final bloc = context.read<BoardBloc>();
   return showDialog(
     context: context,
-    builder: (_) => BlocProvider.value(value: bloc, child: _NewOpportunityDialog(pipeline: pipeline)),
+    builder: (_) => BlocProvider.value(value: bloc, child: _NewOpportunityDialog(pipeline: pipeline, currency: currency)),
   );
 }
 
 class _NewOpportunityDialog extends StatefulWidget {
-  const _NewOpportunityDialog({required this.pipeline});
+  const _NewOpportunityDialog({required this.pipeline, required this.currency});
   final Pipeline pipeline;
+  final Currency currency;
 
   @override
   State<_NewOpportunityDialog> createState() => _NewOpportunityDialogState();
@@ -32,6 +34,7 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
   final _email = TextEditingController();
   final _value = TextEditingController();
   late String _stageId = widget.pipeline.stages.first.id;
+  late Currency _currency = widget.currency;
 
   @override
   void dispose() {
@@ -47,6 +50,7 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
           pipelineId: widget.pipeline.id,
           stageId: _stageId,
           value: double.parse(_value.text.trim()),
+          currency: _currency.code,
           contact: Contact(
             name: _name.text.trim(),
             company: _company.text.trim(),
@@ -103,12 +107,18 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: FieldLabel('Valor (USD)',
+                    child: FieldLabel('Valor',
                         child: TextFormField(
                           controller: _value,
                           keyboardType: TextInputType.number,
                           validator: (v) =>
                               double.tryParse((v ?? '').trim()) == null ? 'Solo números.' : null,
+                          decoration: InputDecoration(
+                            suffixIcon: _CurrencyPicker(
+                              value: _currency,
+                              onChanged: (c) => setState(() => _currency = c),
+                            ),
+                          ),
                         )),
                   ),
                   const SizedBox(width: 12),
@@ -138,4 +148,31 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
       ],
     );
   }
+}
+
+/// Selector USD/COP pegado al campo de valor.
+class _CurrencyPicker extends StatelessWidget {
+  const _CurrencyPicker({required this.value, required this.onChanged});
+  final Currency value;
+  final ValueChanged<Currency> onChanged;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<Currency>(
+        tooltip: 'Moneda',
+        initialValue: value,
+        onSelected: onChanged,
+        itemBuilder: (_) => [
+          for (final c in Currency.values) PopupMenuItem(value: c, child: Text('${c.code}  ${c.label}')),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(value.code, style: Theme.of(context).textTheme.labelLarge),
+              const Icon(Icons.arrow_drop_down, size: 18),
+            ],
+          ),
+        ),
+      );
 }

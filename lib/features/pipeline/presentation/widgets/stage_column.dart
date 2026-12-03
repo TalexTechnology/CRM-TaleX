@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
-import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/opportunity.dart';
 import '../../domain/entities/stage.dart';
 import '../bloc/board/board_bloc.dart';
@@ -16,11 +15,15 @@ class StageColumnView extends StatelessWidget {
     required this.column,
     required this.maxTotal,
     required this.selectedId,
+    required this.format,
+    required this.priceOf,
   });
 
   final StageColumn column;
   final double maxTotal;
   final String? selectedId;
+  final String Function(double amount) format;
+  final String Function(Opportunity o) priceOf;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +41,7 @@ class StageColumnView extends StatelessWidget {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           width: 252,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: hovering ? c.tint : Tx.paper.withValues(alpha: .55),
             borderRadius: BorderRadius.circular(Tx.r2),
@@ -46,14 +50,12 @@ class StageColumnView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Franja superior con el color de la etapa.
+              Container(height: 3, color: c.strong),
               // Cabecera: nombre, conteo, total y barra de peso relativo.
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                decoration: BoxDecoration(
-                  color: column.stage.kind == StageKind.open ? Tx.paper : c.tint,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(Tx.r2)),
-                  border: Border(top: BorderSide(color: c.strong, width: 3)),
-                ),
+                color: column.stage.kind == StageKind.open ? Tx.paper : c.tint,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -67,7 +69,7 @@ class StageColumnView extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text(formatMoney(column.total),
+                    Text(format(column.total),
                         style: t.bodySmall?.copyWith(fontFeatures: Tx.tabular, color: Tx.ink)),
                     const SizedBox(height: 8),
                     Semantics(
@@ -105,6 +107,7 @@ class StageColumnView extends StatelessWidget {
                           opportunity: column.items[i],
                           kind: column.stage.kind,
                           selected: column.items[i].id == selectedId,
+                          price: priceOf(column.items[i]),
                         ),
                       ),
               ),

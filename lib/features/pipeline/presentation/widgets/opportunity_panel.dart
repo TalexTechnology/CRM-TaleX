@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../currency/domain/entities/money.dart';
 import '../../domain/entities/activity.dart';
 import '../../domain/entities/opportunity.dart';
 import '../../domain/entities/pipeline.dart';
@@ -26,6 +27,7 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
   late final _notes = TextEditingController(text: widget.opportunity.notes);
   late String _stageId = widget.opportunity.stageId;
   late DateTime? _scheduled = widget.opportunity.scheduledAt;
+  late Currency _currency = Currency.fromCode(widget.opportunity.currency);
 
   @override
   void didUpdateWidget(OpportunityPanel old) {
@@ -54,6 +56,7 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
     context.read<BoardBloc>().add(BoardOpportunitySaved(widget.opportunity.copyWith(
           stageId: _stageId,
           value: value,
+          currency: _currency.code,
           notes: _notes.text.trim(),
           scheduledAt: () => _scheduled,
         )));
@@ -195,12 +198,32 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
                   ),
                   const SizedBox(height: 16),
                   FieldLabel(
-                    'Valor de la oportunidad (${o.currency})',
-                    child: TextField(
-                      controller: _value,
-                      keyboardType: TextInputType.number,
-                      style: t.titleMedium?.copyWith(fontFeatures: Tx.tabular),
-                      decoration: const InputDecoration(prefixIcon: Icon(Icons.attach_money, size: 20)),
+                    'Valor de la oportunidad',
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _value,
+                            keyboardType: TextInputType.number,
+                            style: t.titleMedium?.copyWith(fontFeatures: Tx.tabular),
+                            decoration: const InputDecoration(prefixIcon: Icon(Icons.attach_money, size: 20)),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        SegmentedButton<Currency>(
+                          showSelectedIcon: false,
+                          style: SegmentedButton.styleFrom(
+                            selectedBackgroundColor: Tx.petrol,
+                            selectedForegroundColor: Colors.white,
+                            side: const BorderSide(color: Tx.line),
+                          ),
+                          segments: [
+                            for (final c in Currency.values) ButtonSegment(value: c, label: Text(c.code)),
+                          ],
+                          selected: {_currency},
+                          onSelectionChanged: (s) => setState(() => _currency = s.first),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),

@@ -1,0 +1,11 @@
+specVersion: "v1"
+serviceId: "talex-crm-d74e8-3-service"
+location: "us-east4"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "talex-crm-d74e8-3-database"
+      cloudSql:
+        instanceId: "talex-crm-d74e8-3-instance"
+connectorDirs: ["./connector"]

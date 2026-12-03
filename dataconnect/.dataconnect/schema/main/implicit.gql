@@ -1,0 +1,160 @@
+extend type Automation {
+  """
+  ✨ Implicit foreign key field based on `Automation`.`triggerPipeline`. It must match the value of `Pipeline`.`id`. See `@ref` for how to customize it.
+  """
+  triggerPipelineId: UUID! @fdc_generated(from: "Automation.triggerPipeline", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `Automation`.`triggerStage`. It must match the value of `Stage`.`id`. See `@ref` for how to customize it.
+  """
+  triggerStageId: UUID @fdc_generated(from: "Automation.triggerStage", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `Automation`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "Automation.workspace", purpose: IMPLICIT_REF_FIELD)
+}
+extend type AutomationRun {
+  """
+  ✨ Implicit foreign key field based on `AutomationRun`.`automation`. It must match the value of `Automation`.`id`. See `@ref` for how to customize it.
+  """
+  automationId: UUID @fdc_generated(from: "AutomationRun.automation", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `AutomationRun`.`opportunity`. It must match the value of `Opportunity`.`id`. See `@ref` for how to customize it.
+  """
+  opportunityId: UUID! @fdc_generated(from: "AutomationRun.opportunity", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `AutomationRun`.`parentRun`. It must match the value of `AutomationRun`.`id`. See `@ref` for how to customize it.
+  """
+  parentRunId: UUID @fdc_generated(from: "AutomationRun.parentRun", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `AutomationRun`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "AutomationRun.workspace", purpose: IMPLICIT_REF_FIELD)
+}
+extend type AutomationRunLog {
+  """
+  ✨ Implicit foreign key field based on `AutomationRunLog`.`run`. It must match the value of `AutomationRun`.`id`. See `@ref` for how to customize it.
+  """
+  runId: UUID! @fdc_generated(from: "AutomationRunLog.run", purpose: IMPLICIT_REF_FIELD)
+}
+extend type AutomationStep {
+  """
+  ✨ Implicit foreign key field based on `AutomationStep`.`automation`. It must match the value of `Automation`.`id`. See `@ref` for how to customize it.
+  """
+  automationId: UUID! @fdc_generated(from: "AutomationStep.automation", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `AutomationStep`.`stage`. It must match the value of `Stage`.`id`. See `@ref` for how to customize it.
+  """
+  stageId: UUID @fdc_generated(from: "AutomationStep.stage", purpose: IMPLICIT_REF_FIELD)
+}
+extend type Contact {
+  """
+  ✨ Implicit foreign key field based on `Contact`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "Contact.workspace", purpose: IMPLICIT_REF_FIELD)
+}
+extend type DomainEvent {
+  """
+  ✨ Implicit foreign key field based on `DomainEvent`.`causedByRun`. It must match the value of `AutomationRun`.`id`. See `@ref` for how to customize it.
+  """
+  causedByRunId: UUID @fdc_generated(from: "DomainEvent.causedByRun", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `DomainEvent`.`fromStage`. It must match the value of `Stage`.`id`. See `@ref` for how to customize it.
+  """
+  fromStageId: UUID @fdc_generated(from: "DomainEvent.fromStage", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `DomainEvent`.`opportunity`. It must match the value of `Opportunity`.`id`. See `@ref` for how to customize it.
+  """
+  opportunityId: UUID! @fdc_generated(from: "DomainEvent.opportunity", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `DomainEvent`.`pipeline`. It must match the value of `Pipeline`.`id`. See `@ref` for how to customize it.
+  """
+  pipelineId: UUID! @fdc_generated(from: "DomainEvent.pipeline", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `DomainEvent`.`toStage`. It must match the value of `Stage`.`id`. See `@ref` for how to customize it.
+  """
+  toStageId: UUID @fdc_generated(from: "DomainEvent.toStage", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `DomainEvent`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "DomainEvent.workspace", purpose: IMPLICIT_REF_FIELD)
+}
+extend type MessageLog {
+  """
+  ✨ Implicit foreign key field based on `MessageLog`.`opportunity`. It must match the value of `Opportunity`.`id`. See `@ref` for how to customize it.
+  """
+  opportunityId: UUID! @fdc_generated(from: "MessageLog.opportunity", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `MessageLog`.`run`. It must match the value of `AutomationRun`.`id`. See `@ref` for how to customize it.
+  """
+  runId: UUID @fdc_generated(from: "MessageLog.run", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `MessageLog`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "MessageLog.workspace", purpose: IMPLICIT_REF_FIELD)
+}
+extend type Opportunity {
+  """
+  ✨ Implicit foreign key field based on `Opportunity`.`contact`. It must match the value of `Contact`.`id`. See `@ref` for how to customize it.
+  """
+  contactId: UUID! @fdc_generated(from: "Opportunity.contact", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `Opportunity`.`owner`. It must match the value of `User`.`id`. See `@ref` for how to customize it.
+  """
+  ownerId: String @fdc_generated(from: "Opportunity.owner", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `Opportunity`.`pipeline`. It must match the value of `Pipeline`.`id`. See `@ref` for how to customize it.
+  """
+  pipelineId: UUID! @fdc_generated(from: "Opportunity.pipeline", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `Opportunity`.`stage`. It must match the value of `Stage`.`id`. See `@ref` for how to customize it.
+  """
+  stageId: UUID! @fdc_generated(from: "Opportunity.stage", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `Opportunity`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "Opportunity.workspace", purpose: IMPLICIT_REF_FIELD)
+}
+extend type OpportunityActivity {
+  """
+  ✨ Implicit foreign key field based on `OpportunityActivity`.`author`. It must match the value of `User`.`id`. See `@ref` for how to customize it.
+  """
+  authorId: String @fdc_generated(from: "OpportunityActivity.author", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `OpportunityActivity`.`automation`. It must match the value of `Automation`.`id`. See `@ref` for how to customize it.
+  """
+  automationId: UUID @fdc_generated(from: "OpportunityActivity.automation", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `OpportunityActivity`.`fromStage`. It must match the value of `Stage`.`id`. See `@ref` for how to customize it.
+  """
+  fromStageId: UUID @fdc_generated(from: "OpportunityActivity.fromStage", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `OpportunityActivity`.`opportunity`. It must match the value of `Opportunity`.`id`. See `@ref` for how to customize it.
+  """
+  opportunityId: UUID! @fdc_generated(from: "OpportunityActivity.opportunity", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `OpportunityActivity`.`toStage`. It must match the value of `Stage`.`id`. See `@ref` for how to customize it.
+  """
+  toStageId: UUID @fdc_generated(from: "OpportunityActivity.toStage", purpose: IMPLICIT_REF_FIELD)
+}
+extend type Pipeline {
+  """
+  ✨ Implicit foreign key field based on `Pipeline`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "Pipeline.workspace", purpose: IMPLICIT_REF_FIELD)
+}
+extend type Stage {
+  """
+  ✨ Implicit foreign key field based on `Stage`.`pipeline`. It must match the value of `Pipeline`.`id`. See `@ref` for how to customize it.
+  """
+  pipelineId: UUID! @fdc_generated(from: "Stage.pipeline", purpose: IMPLICIT_REF_FIELD)
+}
+extend type WorkspaceMember {
+  """
+  ✨ Implicit foreign key field based on `WorkspaceMember`.`workspace`. It must match the value of `Workspace`.`id`. See `@ref` for how to customize it.
+  """
+  workspaceId: UUID! @fdc_generated(from: "WorkspaceMember.workspace", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `WorkspaceMember`.`user`. It must match the value of `User`.`id`. See `@ref` for how to customize it.
+  """
+  userId: String! @fdc_generated(from: "WorkspaceMember.user", purpose: IMPLICIT_REF_FIELD)
+}

@@ -93,6 +93,9 @@ class _EditorBody extends StatelessWidget {
                   onReorderItem: (a, b) => bloc.add(EditorStagesReordered(a, b)),
                   itemBuilder: (_, i) => _StageRow(
                     key: ValueKey(stages[i].id),
+                    // Se pasa directo: la fila que se arrastra se dibuja en la
+                    // capa superior de la app, fuera del BlocProvider del diálogo.
+                    bloc: bloc,
                     index: i,
                     stage: stages[i],
                     isLast: i == stages.length - 1,
@@ -136,14 +139,20 @@ class _EditorBody extends StatelessWidget {
 }
 
 class _StageRow extends StatelessWidget {
-  const _StageRow({super.key, required this.index, required this.stage, required this.isLast});
+  const _StageRow({
+    super.key,
+    required this.bloc,
+    required this.index,
+    required this.stage,
+    required this.isLast,
+  });
+  final PipelineEditorBloc bloc;
   final int index;
   final Stage stage;
   final bool isLast;
 
   @override
   Widget build(BuildContext context) {
-    final bloc = context.read<PipelineEditorBloc>();
     final c = stageColors(stage.kind);
     return Material(
       color: Colors.white,
