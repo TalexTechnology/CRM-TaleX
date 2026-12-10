@@ -8,10 +8,14 @@ import '../../../team/domain/entities/team.dart';
 import '../../../team/presentation/bloc/team_bloc.dart';
 import '../../../team/presentation/widgets/owner_picker.dart';
 import '../../../currency/domain/entities/money.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../domain/entities/call_stage.dart';
 import '../../domain/entities/contact.dart';
 import '../../domain/entities/pipeline.dart';
 import '../../domain/usecases/opportunity_usecases.dart';
 import '../bloc/board/board_bloc.dart';
+import 'call_actions.dart';
+import 'whatsapp_phone_field.dart';
 
 Future<void> showNewOpportunityDialog(BuildContext context, Pipeline pipeline, Currency currency) {
   final bloc = context.read<BoardBloc>();
@@ -49,6 +53,7 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
   late String _stageId = widget.pipeline.stages.first.id;
   late Currency _currency = widget.currency;
   Member? _owner;
+  DateTime? _appointment;
 
   @override
   void dispose() {
@@ -62,7 +67,10 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
     if (!_form.currentState!.validate()) return;
     context.read<BoardBloc>().add(BoardOpportunityCreated(CreateOpportunityParams(
           pipelineId: widget.pipeline.id,
-          stageId: _stageId,
+          stageId: _appointment == null
+              ? _stageId
+              : CallStage.scheduled.inPipeline(widget.pipeline)?.id ?? _stageId,
+          scheduledAt: _appointment,
           value: double.parse(_value.text.trim()),
           currency: _currency.code,
           ownerId: _owner?.userId,
@@ -79,8 +87,10 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final scheduled = CallStage.scheduled.inPipeline(widget.pipeline);
     return AlertDialog(
       title: const Text('Nueva oportunidad'),
+      scrollable: true,
       content: SizedBox(
         width: 460,
         child: Form(
@@ -100,11 +110,7 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: FieldLabel('WhatsApp',
-                        child: TextFormField(
-                          controller: _phone,
-                          decoration: const InputDecoration(hintText: '+57 300 000 0000'),
-                        )),
+                    child: WhatsAppPhoneField(controller: _phone),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -141,18 +147,49 @@ class _NewOpportunityDialogState extends State<_NewOpportunityDialog> {
                   Expanded(
                     child: FieldLabel('Etapa inicial',
                         child: DropdownButtonFormField<String>(
-                          initialValue: _stageId,
+                          key: ValueKey(_appointment == null ? _stageId : scheduled?.id),
+                          initialValue: _appointment == null ? _stageId : scheduled?.id,
                           isExpanded: true,
                           borderRadius: BorderRadius.circular(Tx.r2),
                           items: [
                             for (final s in widget.pipeline.stages)
                               DropdownMenuItem(value: s.id, child: Text(s.name)),
                           ],
-                          onChanged: (v) => setState(() => _stageId = v ?? _stageId),
+                          onChanged: _appointment == null
+                              ? (v) => setState(() => _stageId = v ?? _stageId)
+                              : null,
                         )),
                   ),
                 ],
               ),
+              if (scheduled != null) ...[
+                const SizedBox(height: 14),
+                FieldLabel(
+                  'Fecha y hora de la llamada',
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final date = await pickCallAppointment(context, initial: _appointment);
+                            if (date != null && mounted) setState(() => _appointment = date);
+                          },
+                          icon: const Icon(Icons.event_outlined, size: 18),
+                          label: Text(_appointment == null
+                              ? 'Agendar llamada'
+                              : '${formatDay(_appointment!)} · ${formatTime(_appointment!)}'),
+                        ),
+                      ),
+                      if (_appointment != null)
+                        IconButton(
+                          tooltip: 'Quitar cita',
+                          onPressed: () => setState(() => _appointment = null),
+                          icon: const Icon(Icons.clear),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               if (RoleScope.isAdmin(context)) ...[
                 const SizedBox(height: 14),
                 FieldLabel(

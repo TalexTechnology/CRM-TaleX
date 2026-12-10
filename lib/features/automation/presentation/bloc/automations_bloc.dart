@@ -7,11 +7,15 @@ import 'package:talex_bloc_annotations/talex_bloc_annotations.dart';
 import '../../../../core/error/result.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../../../core/utils/id.dart';
+import '../../../pipeline/domain/entities/opportunity.dart';
 import '../../../pipeline/domain/entities/pipeline.dart';
+import '../../../pipeline/domain/usecases/opportunity_usecases.dart';
 import '../../../pipeline/domain/usecases/pipeline_usecases.dart';
 import '../../domain/entities/automation.dart';
 import '../../domain/entities/automation_run.dart';
+import '../../domain/repositories/email_template_preferences.dart';
 import '../../domain/services/automation_engine.dart';
+import '../../domain/services/template_renderer.dart';
 import '../../domain/usecases/automation_usecases.dart';
 
 part 'automations_event.dart';
@@ -24,14 +28,17 @@ class AutomationsBloc extends Bloc<AutomationsEvent, AutomationsState> {
     required WatchAutomations watchAutomations,
     required WatchAutomationRuns watchRuns,
     required WatchPipelines watchPipelines,
+    required WatchOpportunities watchOpportunities,
     required SaveAutomation saveAutomation,
     required ToggleAutomation toggleAutomation,
     required DeleteAutomation deleteAutomation,
     required CancelAutomationRun cancelRun,
     required AutomationEngine engine,
+    required this.emailPreferences,
   })  : _watchAutomations = watchAutomations,
         _watchRuns = watchRuns,
         _watchPipelines = watchPipelines,
+        _watchOpportunities = watchOpportunities,
         _save = saveAutomation,
         _toggle = toggleAutomation,
         _delete = deleteAutomation,
@@ -54,11 +61,17 @@ class AutomationsBloc extends Bloc<AutomationsEvent, AutomationsState> {
   final WatchAutomations _watchAutomations;
   final WatchAutomationRuns _watchRuns;
   final WatchPipelines _watchPipelines;
+  final WatchOpportunities _watchOpportunities;
   final SaveAutomation _save;
   final ToggleAutomation _toggle;
   final DeleteAutomation _delete;
   final CancelAutomationRun _cancel;
   final AutomationEngine _engine;
+  final EmailTemplatePreferences emailPreferences;
+
+  bool get previewEmails => _engine.previewEmails;
+  String? get emailSenderName => _engine.emailSender?.call()?.name;
+  Stream<List<Opportunity>> watchEmailContacts(String pipelineId) => _watchOpportunities(pipelineId);
 
   final _subs = <StreamSubscription<Object?>>[];
   List<Automation>? _automations;
@@ -127,12 +140,30 @@ class AutomationsBloc extends Bloc<AutomationsEvent, AutomationsState> {
       ));
     }
     final p = s.pipelines.first;
+    final delay = e.testDelayMinutes;
+    final stage = p.stages.first;
     final draft = Automation(
       id: newId(),
-      name: 'Nueva automatización',
+      name: switch (delay) {
+        null => 'Nueva automatización',
+        0 => 'Prueba: correo inmediato',
+        _ => 'Prueba: correo después de $delay minuto',
+      },
       active: false,
-      trigger: StageEnteredTrigger(pipelineId: p.id, stageId: p.stages.first.id),
-      steps: [WaitStep(id: newId(), amount: 10)],
+      trigger: StageEnteredTrigger(pipelineId: p.id, stageId: stage.id),
+      steps: [
+        if (delay == null) WaitStep(id: newId(), amount: 10),
+        if (delay != null && delay > 0) ...[
+          WaitStep(id: newId(), amount: delay),
+          ContinueIfInStageStep(id: newId(), stageId: stage.id),
+        ],
+        if (delay != null)
+          SendEmailStep(
+            id: newId(),
+            subject: 'Prueba del CRM: seguimiento',
+            body: defaultEmailBody,
+          ),
+      ],
     );
     emit(s.copyWith(selectedId: () => draft.id, draft: () => draft, dirty: true, draftIsNew: true));
   }

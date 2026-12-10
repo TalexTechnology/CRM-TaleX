@@ -4,6 +4,7 @@ import 'package:crm_talex/features/currency/domain/entities/money.dart';
 import 'package:crm_talex/features/currency/domain/usecases/exchange_rate_usecases.dart';
 import 'package:crm_talex/features/pipeline/data/datasources/pipeline_local_datasource.dart';
 import 'package:crm_talex/features/pipeline/data/repositories/pipeline_repository_impl.dart';
+import 'package:crm_talex/features/pipeline/domain/entities/call_stage.dart';
 import 'package:crm_talex/features/pipeline/domain/usecases/opportunity_usecases.dart';
 import 'package:crm_talex/features/pipeline/domain/usecases/pipeline_usecases.dart';
 import 'package:crm_talex/features/pipeline/presentation/bloc/board/board_bloc.dart';
@@ -79,6 +80,30 @@ void main() {
     expect((s as BoardLoaded).columns[1].items.any((o) => o.id == 'op_1'), isTrue);
     await Future<void>.delayed(Duration.zero);
     expect(events.whereType<OpportunityStageChanged>().single.toStageId, 'st_contactado');
+  });
+
+  test('guardar una cita mueve a Llamada agendada y publica la nueva etapa', () async {
+    final events = <DomainEvent>[];
+    final subscription = bus.stream.listen(events.add);
+    addTearDown(subscription.cancel);
+    bloc.add(const BoardStarted());
+    final initial = await loaded();
+    final opportunity = initial.opportunities.firstWhere((o) => o.id == 'op_1');
+    final appointment = DateTime.now().add(const Duration(hours: 1));
+    final saved = bloc.stream.firstWhere((s) => s is BoardLoaded &&
+        s.opportunities.any((o) => o.id == 'op_1' && o.stageId == 'st_agendada'));
+    bloc.add(BoardOpportunitySaved(opportunity.copyWith(scheduledAt: () => appointment)));
+    final state = await saved as BoardLoaded;
+    final scheduled = state.opportunities.firstWhere((o) => o.id == 'op_1');
+
+    expect(scheduled.scheduledAt, appointment);
+    expect(CallStage.outcomePending(scheduled, state.pipeline, appointment), isTrue);
+    expect(CallStage.outcomePending(scheduled, state.pipeline,
+        appointment.subtract(const Duration(seconds: 1))), isFalse);
+    expect(CallStage.outcomePending(
+        scheduled.copyWith(stageId: 'st_asistio'), state.pipeline, appointment), isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(events.whereType<OpportunityStageChanged>().single.toStageId, 'st_agendada');
   });
 
   test('búsqueda filtra por empresa', () async {

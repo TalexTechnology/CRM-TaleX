@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../../core/error/failure.dart';
 import '../../../../core/error/result.dart';
 import '../../../../core/events/domain_event.dart';
 import '../../../../core/utils/id.dart';
@@ -9,6 +10,7 @@ import '../../../pipeline/domain/repositories/pipeline_repository.dart';
 import '../../../pipeline/domain/usecases/opportunity_usecases.dart';
 import '../entities/automation.dart';
 import '../entities/automation_run.dart';
+import '../entities/whatsapp_draft.dart';
 import '../repositories/automation_repository.dart';
 import 'template_renderer.dart';
 
@@ -28,6 +30,8 @@ class AutomationEngine {
     required MoveOpportunity moveOpportunity,
     required LogActivity logActivity,
     required MessagingGateway messaging,
+    this.emailSender,
+    this.previewEmails = false,
   })  : _bus = bus,
         _automations = automations,
         _runs = runs,
@@ -45,26 +49,51 @@ class AutomationEngine {
   final MoveOpportunity _move;
   final LogActivity _logActivity;
   final MessagingGateway _messaging;
+  final ({String email, String name})? Function()? emailSender;
+  final bool previewEmails;
 
   /// Límite de reglas encadenadas. Corta bucles A → B → A.
   static const maxDepth = 4;
 
   StreamSubscription<DomainEvent>? _sub;
+  final _waits = <Timer, Completer<void>>{};
 
   /// Modo demo: 1 minuto de espera = 1 segundo real.
-  bool fastWaits = true;
+  bool fastWaits = false;
 
   void start() {
     _sub ??= _bus.stream.listen(_onEvent);
   }
 
   Future<void> stop() async {
-    await _sub?.cancel();
+    final subscription = _sub;
     _sub = null;
+    for (final wait in _waits.entries) {
+      wait.key.cancel();
+      wait.value.complete();
+    }
+    _waits.clear();
+    await subscription?.cancel();
+  }
+
+  Future<bool> _waitUntil(DateTime deadline) async {
+    while (_sub != null) {
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) return true;
+      // Los temporizadores del navegador tienen un máximo de unos 24 días.
+      const maxInterval = Duration(days: 1);
+      final done = Completer<void>();
+      final timer = Timer(remaining > maxInterval ? maxInterval : remaining, done.complete);
+      _waits[timer] = done;
+      await done.future;
+      _waits.remove(timer);
+    }
+    return false;
   }
 
   Future<void> _onEvent(DomainEvent event) async {
     final all = await _automations.getAll();
+    if (_sub == null) return;
 
     var depth = 0;
     String? parentAutomationId;
@@ -114,6 +143,7 @@ class AutomationEngine {
     ).note(-1, reason));
 
     for (var i = 0; i < a.steps.length; i++) {
+      if (_sub == null) return;
       // Releer: la persona pudo cancelar desde la UI.
       run = await _runs.getById(run.id);
       if (!run.status.isLive) return;
@@ -123,7 +153,8 @@ class AutomationEngine {
         final keepGoing = await _runStep(a, a.steps[i], i, run, (r) async => run = r);
         if (!keepGoing) return;
       } catch (e) {
-        await _runs.save(run.copyWith(status: RunStatus.failed).note(i, 'Error: $e'));
+        final message = e is Failure ? e.message : 'Error: $e';
+        await _runs.save(run.copyWith(status: RunStatus.failed).note(i, message));
         return;
       }
     }
@@ -158,10 +189,11 @@ class AutomationEngine {
         final real = fastWaits
             ? Duration(milliseconds: step.duration.inSeconds * 1000 ~/ 60)
             : step.duration;
+        final resumeAt = DateTime.now().add(real);
         await save(run
-            .copyWith(status: RunStatus.waiting, resumeAt: () => DateTime.now().add(real))
+            .copyWith(status: RunStatus.waiting, resumeAt: () => resumeAt)
             .note(i, 'Esperando ${step.label}'));
-        await Future<void>.delayed(real);
+        if (!await _waitUntil(resumeAt)) return false;
         final fresh = await _runs.getById(run.id);
         if (!fresh.status.isLive) return false;
         await save(fresh.copyWith(status: RunStatus.running, resumeAt: () => null));
@@ -179,35 +211,69 @@ class AutomationEngine {
         return true;
 
       case SendWhatsAppStep(:final template):
-        if (opp.contact.phone.isEmpty) {
-          await save(run.copyWith(status: RunStatus.failed).note(i, 'Sin teléfono'));
-          return false;
+        final message = renderTemplate(template, opp, pipeline).trim();
+        if (message.isEmpty) {
+          throw const ValidationFailure('Escribe un mensaje para WhatsApp.');
         }
-        final text = renderTemplate(template, opp, pipeline);
-        await _messaging.sendWhatsApp(phone: opp.contact.phone, text: text);
+        final draft = WhatsAppDraft.prepare(opp.contact.phone, message);
+        if (draft == null) {
+          throw const ValidationFailure('Agrega un teléfono válido con código de país.');
+        }
         await _logActivity(LogActivityParams(
           opp.id,
-          Activity(at: DateTime.now(), type: ActivityType.message, text: 'WhatsApp: $text', byAutomation: a.name),
+          Activity(
+            at: DateTime.now(),
+            type: ActivityType.message,
+            text: 'WhatsApp preparado para +${draft.number}',
+            byAutomation: a.name,
+          ),
         ));
-        await save(run.note(i, 'WhatsApp enviado a ${opp.contact.phone}'));
+        await save(run.note(i, draft.logText));
         return true;
 
       case SendEmailStep(:final subject, :final body):
-        if (opp.contact.email.isEmpty) {
-          await save(run.copyWith(status: RunStatus.failed).note(i, 'Sin correo'));
-          return false;
+        final to = opp.contact.email.trim();
+        if (!isEmailAddressValid(to)) {
+          throw const ValidationFailure('Agrega un correo válido al contacto.');
         }
-        final s = renderTemplate(subject, opp, pipeline);
+        if (!isEmailTemplateValid(subject, body)) {
+          throw const ValidationFailure('Revisa el asunto, el cuerpo y las variables del correo.');
+        }
+        if (_sub == null) return false;
+        final sender = emailSender?.call();
+        if (sender == null) {
+          throw const ValidationFailure('Inicia sesión con un correo verificado para enviar.');
+        }
+        final s = renderTemplate(subject, opp, pipeline, senderName: sender.name).trim();
+        final message = renderEmailBody(
+          body,
+          opp,
+          pipeline,
+          senderName: sender.name,
+        ).trim();
+        if (!isEmailTemplateValid(s, message)) {
+          throw const ValidationFailure('El asunto o el cuerpo quedaron incompletos al sustituir las variables.');
+        }
+        if (previewEmails) {
+          await save(run.note(
+            i,
+            'Simulación de correo (sin envío)\nDe: ${sender.name} · TaleX <${sender.email}>\n'
+            'Para: ${opp.contact.name} <$to>\nAsunto: $s\n\n$message',
+          ));
+          return true;
+        }
         await _messaging.sendEmail(
-          to: opp.contact.email,
+          opportunityId: opp.id,
+          from: sender.email,
+          to: to,
           subject: s,
-          body: renderTemplate(body, opp, pipeline),
+          body: message,
         );
         await _logActivity(LogActivityParams(
           opp.id,
           Activity(at: DateTime.now(), type: ActivityType.message, text: 'Correo: $s', byAutomation: a.name),
         ));
-        await save(run.note(i, 'Correo enviado a ${opp.contact.email}'));
+        await save(run.note(i, 'Correo aceptado por el servidor para $to'));
         return true;
 
       case MoveStageStep(:final stageId):

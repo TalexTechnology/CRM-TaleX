@@ -25,6 +25,7 @@ class CreateOpportunityParams {
     required this.contact,
     required this.value,
     this.currency = 'USD',
+    this.scheduledAt,
     this.notes = '',
     this.ownerId,
     this.ownerName = '',
@@ -38,6 +39,7 @@ class CreateOpportunityParams {
   final Contact contact;
   final double value;
   final String currency;
+  final DateTime? scheduledAt;
   final String notes;
 }
 
@@ -62,6 +64,7 @@ class CreateOpportunity implements UseCase<Opportunity, CreateOpportunityParams>
           contact: p.contact,
           value: p.value,
           currency: p.currency,
+          scheduledAt: p.scheduledAt,
           notes: p.notes,
           createdAt: now,
           stageChangedAt: now,

@@ -60,6 +60,10 @@ part 'remove_member.dart';
 
 part 'accept_invitation.dart';
 
+part 'set_my_reschedule_email_content.dart';
+
+part 'set_my_recontact_email_content.dart';
+
 part 'my_workspaces.dart';
 
 part 'list_pipelines.dart';
@@ -77,6 +81,8 @@ part 'list_members.dart';
 part 'list_invitations.dart';
 
 part 'my_invitations.dart';
+
+part 'my_email_templates.dart';
 
 
 
@@ -526,6 +532,14 @@ class CrmConnector {
   }
   
   
+  SetMyRescheduleEmailContentVariablesBuilder setMyRescheduleEmailContent () {
+    return SetMyRescheduleEmailContentVariablesBuilder(dataConnect, );
+  }
+
+  SetMyRecontactEmailContentVariablesBuilder setMyRecontactEmailContent () {
+    return SetMyRecontactEmailContentVariablesBuilder(dataConnect, );
+  }
+
   MyWorkspacesVariablesBuilder myWorkspaces () {
     return MyWorkspacesVariablesBuilder(dataConnect, );
   }
@@ -569,7 +583,10 @@ class CrmConnector {
   MyInvitationsVariablesBuilder myInvitations () {
     return MyInvitationsVariablesBuilder(dataConnect, );
   }
-  
+
+  MyEmailTemplatesVariablesBuilder myEmailTemplates () {
+    return MyEmailTemplatesVariablesBuilder(dataConnect, );
+  }
 
   static ConnectorConfig connectorConfig = ConnectorConfig(
     'us-east4',

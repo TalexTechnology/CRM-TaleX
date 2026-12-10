@@ -10,6 +10,26 @@ flutter run -d chrome            # ?s=pipelines o ?s=automatizaciones abre esa s
 flutter test
 ```
 
+## Publicación en ColombiaHosting
+
+GitHub Actions compila la aplicación web en cada PR dirigido a `main`.
+Al hacer push directo a `main` o integrar un PR, publica `build/web` por
+FTPS explícito (puerto 21) después de compilar correctamente.
+
+En GitHub, crea el entorno `colombiahosting` en **Settings → Environments**
+y configura estos valores:
+
+| Tipo | Nombre | Valor |
+| --- | --- | --- |
+| Variable | `COLOMBIAHOSTING_FTP_HOST` | Nombre del servidor FTPS que muestra cPanel, sin protocolo ni puerto. |
+| Variable | `COLOMBIAHOSTING_FTP_DIRECTORY` | Ruta del sitio vista desde la cuenta FTPS. Usa `/` si la cuenta apunta directamente a la raíz web, o `/public_html` si apunta al directorio principal de cPanel y el dominio usa esa carpeta. |
+| Secreto | `COLOMBIAHOSTING_FTP_USER` | Usuario de la cuenta FTPS. |
+| Secreto | `COLOMBIAHOSTING_FTP_PASSWORD` | Contraseña de la cuenta FTPS. |
+
+El flujo está configurado para servir el CRM desde la raíz de su dominio o subdominio.
+Selecciona en cPanel la carpeta pública de ese dominio. La publicación
+sobrescribe los archivos del build y conserva los demás archivos del servidor.
+
 ## Arquitectura
 
 ```
@@ -56,11 +76,65 @@ El nombre del parámetro sale de quitar el prefijo de la base:
    Enviar correo, Mover a etapa. Cada ejecución queda en `AutomationRun` (visible en vivo).
 4. Una regla puede disparar otra (máximo 4 niveles); nunca se redispara a sí misma.
 
-"Esperas aceleradas" (activado por defecto) convierte 1 minuto en 1 segundo para probar.
+Las esperas son reales por defecto. Activa **Esperas aceleradas** para que
+cada minuto se ejecute como un segundo. Mantén abierta la pestaña del CRM
+mientras se ejecuta la regla.
+
+### Probar el correo
+
+```powershell
+flutter run -d chrome --dart-define=AUTOMATION_EMAIL_PREVIEW=true
+```
+
+En **Automatizaciones → Plantillas de prueba**, elige **Correo inmediato** o
+**Correo tras un minuto**. Guarda y activa una regla a la vez. En el tablero,
+mueve un contacto con un correo válido a la etapa indicada por el disparador.
+En **Ejecuciones → Ver detalle** puedes revisar remitente, destinatario, asunto,
+cuerpo y marcas de tiempo. Para comprobar la condición de la segunda regla,
+mueve la oportunidad fuera de la etapa antes de que termine la espera.
+El correo admite la variable `{{fecha_llamada}}` si quieres incluir la cita
+agendada en el mensaje.
+
+### Habilitar el envío real por SMTP
+
+1. En `functions/.env` configura el servidor y puerto SMTP. Para TaleX:
+
+   ```dotenv
+   AUTOMATION_SMTP_HOST=mail.talex.com.co
+   AUTOMATION_SMTP_PORT=465
+   ```
+
+   El servicio admite TLS en los puertos 465 y 587. El archivo está excluido
+   de Git y contiene únicamente configuración sin credenciales.
+   Para autorizar envíos, configura también `AUTOMATION_CRM_CONNECTOR` con la
+   ruta del conector SQL Connect y `AUTOMATION_CRM_APP_ID` con el ID de la app.
+2. Verifica el dominio remitente en un proveedor que autorice enviar desde sus
+   direcciones con credenciales SMTP de servicio. En Firebase, guarda el secreto
+   `AUTOMATION_SERVICE_SMTP` con los datos del proveedor. Carga el valor
+   directamente en Secret Manager.
+
+   ```json
+   {
+     "senderDomain": "talex.com.co",
+     "host": "SMTP_DEL_PROVEEDOR",
+     "port": 465,
+     "user": "USUARIO_SMTP_DE_SERVICIO",
+     "password": "CREDENCIAL_SMTP_DE_SERVICIO"
+   }
+   ```
+
+   El CRM usa el nombre y correo verificados de la sesión para el remitente y
+   las respuestas. Una cuenta de otro dominio requiere su propia autorización.
+   El servidor comprueba que el destinatario coincida con el contacto de una
+   oportunidad a la que ese usuario tenga acceso.
+
+3. Con Node.js 22, instala las dependencias mediante `npm ci --prefix functions`.
+   Despliega con `firebase deploy --only functions:sendAutomationEmail`.
+4. Abre la versión actualizada del CRM sin el parámetro de simulación e inicia
+   sesión con una cuenta verificada del equipo. Activa una regla
+   de prueba con un contacto cuyo buzón controles y comprueba la recepción.
 
 ## Para producción
 
-- Cambiar `PipelineLocalDataSource` / `AutomationLocalDataSource` por fuentes remotas
-  (Supabase/REST). Solo se toca `app/di/injector.dart`.
 - Mover `AutomationEngine` a un worker de backend: las esperas deben sobrevivir al navegador cerrado.
-- Cambiar `ConsoleMessagingGateway` por WhatsApp Cloud API y un proveedor de correo.
+- Integrar WhatsApp Cloud API para entregar los mensajes de WhatsApp.

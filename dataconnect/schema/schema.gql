@@ -23,6 +23,8 @@ type User @table(key: ["id"]) {
   displayName: String!
   email: String!
   photoUrl: String
+  rescheduleEmailContent: String
+  recontactEmailContent: String
   createdAt: Timestamp! @default(expr: "request.time")
 }
 

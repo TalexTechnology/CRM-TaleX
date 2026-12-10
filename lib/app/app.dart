@@ -1,3 +1,4 @@
+import 'package:country_picker/country_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,7 +28,10 @@ class TalexApp extends StatelessWidget {
         theme: buildTheme(),
         locale: const Locale('es'),
         supportedLocales: const [Locale('es'), Locale('en')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        localizationsDelegates: const [
+          CountryLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         home: BlocBuilder<SessionBloc, SessionState>(
           builder: (context, state) => state.map(
             loading: (_) => Scaffold(
