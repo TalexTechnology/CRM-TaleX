@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../core/utils/id.dart';
+import '../../../pipeline/domain/entities/call_stage.dart';
 import '../../../pipeline/domain/entities/pipeline.dart';
 import '../../domain/entities/automation.dart';
 import '../../domain/entities/automation_run.dart';
+import '../../domain/services/template_renderer.dart';
 import '../bloc/automations_bloc.dart';
 import 'step_editor_dialog.dart';
 import 'step_visuals.dart';
@@ -30,20 +32,52 @@ class FlowCanvas extends StatelessWidget {
     if (type == null || !context.mounted) return;
     final p = _pipeline;
     final firstStage = p?.stages.first.id ?? '';
+    final followsMissedCall = p != null &&
+        draft.trigger is StageEnteredTrigger &&
+        (draft.trigger as StageEnteredTrigger).stageId == CallStage.missed.inPipeline(p)?.id;
     final step = switch (type) {
       StepType.wait => WaitStep(id: newId(), amount: 10),
       StepType.condition => ContinueIfInStageStep(id: newId(), stageId: firstStage),
       StepType.whatsapp => SendWhatsAppStep(id: newId(), template: 'Hola {{nombre}}, '),
-      StepType.email => SendEmailStep(id: newId(), subject: '{{nombre}}, ', body: ''),
+      StepType.email => SendEmailStep(
+          id: newId(),
+          subject: followsMissedCall ? rescheduleEmailSubject : defaultEmailSubject,
+          body: followsMissedCall ? rescheduleEmailBody : defaultEmailBody,
+        ),
       StepType.move => MoveStageStep(id: newId(), stageId: firstStage),
     };
-    final edited = await showStepEditor(context, step: step, pipeline: p);
+    final edited = await showStepEditor(
+      context,
+      step: step,
+      pipeline: p,
+      senderName: context.read<AutomationsBloc>().emailSenderName,
+      emailPreferences: step is SendEmailStep
+          ? context.read<AutomationsBloc>().emailPreferences
+          : null,
+      usePersonalDefault: true,
+      contacts: step is SendEmailStep && p != null
+          ? context.read<AutomationsBloc>().watchEmailContacts(p.id)
+          : null,
+    );
     if (edited == null || !context.mounted) return;
     _emit(context, draft.copyWith(steps: [...draft.steps]..insert(at, edited)));
   }
 
   Future<void> _edit(BuildContext context, int i) async {
-    final edited = await showStepEditor(context, step: draft.steps[i], pipeline: _pipeline);
+    final step = draft.steps[i];
+    final pipeline = _pipeline;
+    final edited = await showStepEditor(
+      context,
+      step: step,
+      pipeline: pipeline,
+      senderName: context.read<AutomationsBloc>().emailSenderName,
+      emailPreferences: step is SendEmailStep
+          ? context.read<AutomationsBloc>().emailPreferences
+          : null,
+      contacts: step is SendEmailStep && pipeline != null
+          ? context.read<AutomationsBloc>().watchEmailContacts(pipeline.id)
+          : null,
+    );
     if (edited == null || !context.mounted) return;
     _emit(context, draft.copyWith(steps: [...draft.steps]..[i] = edited));
   }

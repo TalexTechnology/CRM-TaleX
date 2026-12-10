@@ -14,9 +14,11 @@ import '../../features/team/domain/usecases/team_usecases.dart';
 import '../../features/team/presentation/bloc/team_bloc.dart';
 
 import '../../core/events/domain_event.dart';
-import '../../features/automation/data/gateways/console_messaging_gateway.dart';
+import '../../features/automation/data/gateways/firebase_messaging_gateway.dart';
 import '../../features/automation/data/repositories/automation_remote_repository.dart';
+import '../../features/automation/data/repositories/email_template_preferences_remote.dart';
 import '../../features/automation/domain/repositories/automation_repository.dart';
+import '../../features/automation/domain/repositories/email_template_preferences.dart';
 import '../../features/automation/domain/services/automation_engine.dart';
 import '../../features/automation/domain/usecases/automation_usecases.dart';
 import '../../features/automation/presentation/bloc/automations_bloc.dart';
@@ -44,8 +46,9 @@ Future<void> configureDependencies() async {
   sl
     ..registerLazySingleton(() => FirebaseAuth.instance)
     ..registerLazySingleton(() => dc.CrmConnector.instance)
+    ..registerLazySingleton<EmailTemplatePreferences>(() => EmailTemplatePreferencesRemote(sl()))
     ..registerLazySingleton(WorkspaceContext.new)
-    ..registerLazySingleton<MessagingGateway>(ConsoleMessagingGateway.new);
+    ..registerLazySingleton<MessagingGateway>(() => FirebaseMessagingGateway(sl(), sl()));
 
   // Sesión
   sl
@@ -146,6 +149,8 @@ Future<void> configureDependencies() async {
       (pipeline, _) => PipelineEditorBloc(savePipeline: sl(), initial: pipeline),
     )
     ..registerFactory(() => AutomationsBloc(
+          emailPreferences: sl(),
+          watchOpportunities: sl(),
           watchAutomations: sl(),
           watchRuns: sl(),
           watchPipelines: sl(),
@@ -187,18 +192,32 @@ void _registerWorkspaceScoped() {
       dispose: (r) => (r as TeamRemoteRepository).dispose(),
     );
 
-  // Motor de reglas: uno solo, vivo toda la app.
+  // Motor de reglas asociado a la sesión y al workspace activos.
   sl.registerLazySingleton(
-    () => AutomationEngine(
-      bus: sl(),
-      automations: sl(),
-      runs: sl(),
-      opportunities: sl(),
-      pipelines: sl(),
-      moveOpportunity: sl(),
-      logActivity: sl(),
-      messaging: sl(),
-    ),
+    () {
+      final auth = sl<FirebaseAuth>();
+      final uid = auth.currentUser?.uid;
+      return AutomationEngine(
+        bus: sl(),
+        automations: sl(),
+        runs: sl(),
+        opportunities: sl(),
+        pipelines: sl(),
+        moveOpportunity: sl(),
+        logActivity: sl(),
+        messaging: sl(),
+        previewEmails: const bool.fromEnvironment('AUTOMATION_EMAIL_PREVIEW'),
+        emailSender: () {
+          final user = auth.currentUser;
+          final email = user?.email;
+          if (user == null || user.uid != uid || !user.emailVerified || email == null) {
+            return null;
+          }
+          final name = user.displayName?.trim();
+          return (email: email, name: name == null || name.isEmpty ? email : name);
+        },
+      );
+    },
     dispose: (e) => e.stop(),
   );
 }

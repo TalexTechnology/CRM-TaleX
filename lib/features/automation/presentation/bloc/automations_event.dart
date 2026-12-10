@@ -28,7 +28,12 @@ class AutomationSelected extends AutomationsEvent {
 }
 
 class AutomationCreated extends AutomationsEvent {
-  const AutomationCreated();
+  const AutomationCreated({this.testDelayMinutes});
+
+  final int? testDelayMinutes;
+
+  @override
+  List<Object?> get props => [testDelayMinutes];
 }
 
 class AutomationDraftChanged extends AutomationsEvent {

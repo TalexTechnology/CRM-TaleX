@@ -9,9 +9,13 @@ import '../../../team/presentation/widgets/owner_picker.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../currency/domain/entities/money.dart';
 import '../../domain/entities/activity.dart';
+import '../../domain/entities/call_stage.dart';
 import '../../domain/entities/opportunity.dart';
 import '../../domain/entities/pipeline.dart';
+import '../../domain/entities/stage.dart';
 import '../bloc/board/board_bloc.dart';
+import 'call_actions.dart';
+import 'whatsapp_phone_field.dart';
 
 /// Panel lateral con el detalle editable de una oportunidad.
 /// El estado del formulario es efímero (de UI); al guardar se envía al bloc.
@@ -27,8 +31,9 @@ class OpportunityPanel extends StatefulWidget {
 class _OpportunityPanelState extends State<OpportunityPanel> {
   late final _value = TextEditingController(text: widget.opportunity.value.toStringAsFixed(0));
   late final _notes = TextEditingController(text: widget.opportunity.notes);
+  late final _phone = TextEditingController(text: widget.opportunity.contact.phone);
   late String _stageId = widget.opportunity.stageId;
-  late DateTime? _scheduled = widget.opportunity.scheduledAt;
+  late DateTime? _scheduled = widget.opportunity.scheduledAt?.toLocal();
   late Currency _currency = Currency.fromCode(widget.opportunity.currency);
 
   @override
@@ -38,12 +43,19 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
     if (old.opportunity.stageId != widget.opportunity.stageId) {
       _stageId = widget.opportunity.stageId;
     }
+    if (_scheduled == old.opportunity.scheduledAt?.toLocal()) {
+      _scheduled = widget.opportunity.scheduledAt?.toLocal();
+    }
+    if (_phone.text == old.opportunity.contact.phone) {
+      _phone.text = widget.opportunity.contact.phone;
+    }
   }
 
   @override
   void dispose() {
     _value.dispose();
     _notes.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -57,6 +69,7 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
     }
     context.read<BoardBloc>().add(BoardOpportunitySaved(widget.opportunity.copyWith(
           stageId: _stageId,
+          contact: widget.opportunity.contact.copyWith(phone: _phone.text.trim()),
           value: value,
           currency: _currency.code,
           notes: _notes.text.trim(),
@@ -64,24 +77,17 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
         )));
   }
 
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _scheduled ?? now,
-      firstDate: now.subtract(const Duration(days: 365)),
-      lastDate: now.add(const Duration(days: 365)),
-    );
-    if (d == null) return;
-    final base = _scheduled ?? DateTime(d.year, d.month, d.day, 10);
-    setState(() => _scheduled = DateTime(d.year, d.month, d.day, base.hour, base.minute));
-  }
-
-  Future<void> _pickTime() async {
-    final base = _scheduled ?? DateTime.now();
-    final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
-    if (tm == null) return;
-    setState(() => _scheduled = DateTime(base.year, base.month, base.day, tm.hour, tm.minute));
+  Future<void> _pickAppointment() async {
+    final date = await pickCallAppointment(context, initial: _scheduled);
+    if (date == null || !mounted) return;
+    final kind = widget.pipeline.stageById(_stageId)?.kind;
+    final scheduledStage = CallStage.scheduled.inPipeline(widget.pipeline);
+    setState(() {
+      _scheduled = date;
+      if (scheduledStage != null && (kind == StageKind.open || kind == StageKind.risk)) {
+        _stageId = scheduledStage.id;
+      }
+    });
   }
 
   void _copy(String label, String text) {
@@ -114,6 +120,8 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final o = widget.opportunity;
+    final pending = CallStage.outcomePending(o, widget.pipeline, DateTime.now());
+    final scheduledStage = CallStage.scheduled.inPipeline(widget.pipeline);
     final width = MediaQuery.sizeOf(context).width;
 
     return Material(
@@ -155,12 +163,10 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                 children: [
-                  if (o.contact.phone.isNotEmpty)
-                    _ContactRow(
-                      icon: Icons.call_outlined,
-                      text: o.contact.phone,
-                      onCopy: () => _copy('Teléfono', o.contact.phone),
-                    ),
+                  WhatsAppPhoneField(
+                    controller: _phone,
+                    onCopy: () => _copy('Teléfono', _phone.text.trim()),
+                  ),
                   if (o.contact.email.isNotEmpty)
                     _ContactRow(
                       icon: Icons.mail_outline,
@@ -243,41 +249,28 @@ class _OpportunityPanelState extends State<OpportunityPanel> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: FieldLabel(
-                          'Fecha de la llamada',
-                          child: OutlinedButton.icon(
-                            onPressed: _pickDate,
-                            icon: const Icon(Icons.event_outlined, size: 18),
-                            label: Text(_scheduled == null ? 'Sin agendar' : formatDay(_scheduled!)),
-                            style: OutlinedButton.styleFrom(
-                              alignment: Alignment.centerLeft,
-                              backgroundColor: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: FieldLabel(
-                          'Hora',
-                          child: OutlinedButton.icon(
-                            onPressed: _pickTime,
-                            icon: const Icon(Icons.schedule, size: 18),
-                            label: Text(_scheduled == null ? '—' : formatTime(_scheduled!)),
-                            style: OutlinedButton.styleFrom(
-                              alignment: Alignment.centerLeft,
-                              backgroundColor: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  FieldLabel(
+                    'Fecha y hora de la llamada',
+                    child: OutlinedButton.icon(
+                      onPressed: _pickAppointment,
+                      icon: const Icon(Icons.event_outlined, size: 18),
+                      label: Text(_scheduled == null
+                          ? 'Agendar llamada'
+                          : '${formatDay(_scheduled!)} · ${formatTime(_scheduled!)}'),
+                      style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                    ),
                   ),
+                  if (pending)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => showCallResult(context, o, widget.pipeline),
+                        child: const Text('Registrar resultado'),
+                      ),
+                    )
+                  else if (_scheduled != null && _stageId == scheduledStage?.id &&
+                      _stageId != o.stageId)
+                    Text('Al guardar, pasa a Llamada agendada.', style: t.bodySmall),
                   const SizedBox(height: 16),
                   FieldLabel(
                     'Notas',
