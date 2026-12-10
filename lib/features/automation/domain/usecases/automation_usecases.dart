@@ -5,6 +5,7 @@ import '../../../pipeline/domain/repositories/pipeline_repository.dart';
 import '../entities/automation.dart';
 import '../entities/automation_run.dart';
 import '../repositories/automation_repository.dart';
+import '../services/template_renderer.dart';
 
 class WatchAutomations implements StreamUseCase<List<Automation>, NoParams> {
   const WatchAutomations(this._repo);
@@ -50,7 +51,7 @@ class SaveAutomation implements UseCase<Automation, Automation> {
             WaitStep(:final amount) => amount <= 0,
             SendWhatsAppStep(:final template) => template.trim().isEmpty,
             SendEmailStep(:final subject, :final body) =>
-              subject.trim().isEmpty || body.trim().isEmpty,
+              !isEmailTemplateValid(subject, body),
           };
           if (bad) {
             throw ValidationFailure('Revisa el paso ${a.steps.indexOf(step) + 1}: está incompleto.');

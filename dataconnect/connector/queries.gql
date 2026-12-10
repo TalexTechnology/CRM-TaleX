@@ -218,3 +218,10 @@ query MyInvitations @auth(level: USER_EMAIL_VERIFIED, insecureReason: "Filtra po
     }
   }
 }
+
+query MyEmailTemplates @auth(level: USER) {
+  user(key: { id_expr: "auth.uid" }) {
+    rescheduleEmailContent
+    recontactEmailContent
+  }
+}

@@ -6,6 +6,7 @@ import '../../features/automation/presentation/bloc/automations_bloc.dart';
 import '../../features/automation/presentation/pages/automations_page.dart';
 import '../../features/pipeline/presentation/pages/board_page.dart';
 import '../../features/pipeline/presentation/pages/pipelines_page.dart';
+import '../../features/pipeline/presentation/widgets/call_actions.dart';
 import '../../core/session/member_role.dart';
 import '../../features/team/presentation/pages/team_page.dart';
 import '../theme/tokens.dart';
@@ -62,17 +63,25 @@ class _AppShellState extends State<AppShell> {
             onSelect: (s) => setState(() => _section = s),
           ),
           Expanded(
-            child: IndexedStack(
-              index: sections.indexOf(current),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final s in sections)
-                  switch (s) {
-                    Section.board => const BoardPage(),
-                    Section.pipelines =>
-                      PipelinesPage(onOpenBoard: () => setState(() => _section = Section.board)),
-                    Section.automations => const AutomationsPage(),
-                    Section.team => const TeamPage(),
-                  },
+                const CallReminder(),
+                Expanded(
+                  child: IndexedStack(
+                    index: sections.indexOf(current),
+                    children: [
+                      for (final s in sections)
+                        switch (s) {
+                          Section.board => const BoardPage(),
+                          Section.pipelines =>
+                            PipelinesPage(onOpenBoard: () => setState(() => _section = Section.board)),
+                          Section.automations => const AutomationsPage(),
+                          Section.team => const TeamPage(),
+                        },
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

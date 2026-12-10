@@ -10,6 +10,7 @@ import '../../../../../core/error/result.dart';
 import '../../../../../core/usecase/usecase.dart';
 import '../../../../currency/domain/entities/money.dart';
 import '../../../../currency/domain/usecases/exchange_rate_usecases.dart';
+import '../../../domain/entities/call_stage.dart';
 import '../../../domain/entities/opportunity.dart';
 import '../../../domain/entities/pipeline.dart';
 import '../../../domain/entities/stage.dart';
@@ -184,21 +185,30 @@ class BoardBloc extends Bloc<BoardEvent, BoardState> {
   Future<void> _onSaved(BoardOpportunitySaved event, Emitter<BoardState> emit) async {
     final s = state;
     if (s is! BoardLoaded) return;
-    final before = s.opportunities.where((o) => o.id == event.opportunity.id).firstOrNull;
+    final draft = event.opportunity;
+    if (draft.pipelineId != s.pipelineId) return;
+    final before = s.opportunities.where((o) => o.id == draft.id).firstOrNull;
+    final scheduled = CallStage.scheduled.inPipeline(s.pipeline);
+    final previousStage = s.pipeline.stageById(before?.stageId ?? '');
+    final appointment = draft.scheduledAt;
+    final oldAppointment = before?.scheduledAt;
+    final scheduling = appointment != null &&
+        (oldAppointment == null || !appointment.isAtSameMomentAs(oldAppointment)) &&
+        draft.stageId == before?.stageId &&
+        (previousStage?.kind == StageKind.open || previousStage?.kind == StageKind.risk);
+    final nextStageId = scheduling ? scheduled?.id ?? draft.stageId : draft.stageId;
 
     // Datos primero (con la etapa vieja), luego el cambio de etapa vía
     // MoveOpportunity para que dispare las reglas.
-    final data = before == null
-        ? event.opportunity
-        : event.opportunity.copyWith(stageId: before.stageId);
+    final data = before == null ? draft : draft.copyWith(stageId: before.stageId);
     final updated = await _update(data);
     if (updated case Err(:final failure)) {
       return emit(s.copyWith(notice: _notice(failure.message, error: true)));
     }
-    if (before != null && before.stageId != event.opportunity.stageId) {
+    if (before != null && before.stageId != nextStageId) {
       final moved = await _move(MoveOpportunityParams(
-        opportunityId: event.opportunity.id,
-        toStageId: event.opportunity.stageId,
+        opportunityId: draft.id,
+        toStageId: nextStageId,
       ));
       if (moved case Err(:final failure)) {
         final now = state;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../pipeline/domain/entities/pipeline.dart';
 import '../../domain/entities/automation.dart';
+import '../../domain/services/template_renderer.dart';
 
 const whatsappGreen = Color(0xFF1E8E5A);
 
@@ -42,9 +43,9 @@ StepVisual stepVisual(AutomationStep s, Pipeline? p) => switch (s) {
           'Sigue en ${_stage(p, stageId)}',
         ),
       SendWhatsAppStep(:final template) =>
-        StepVisual(Icons.chat_outlined, whatsappGreen, 'Enviar WhatsApp', template),
+        StepVisual(Icons.chat_outlined, whatsappGreen, 'Preparar WhatsApp', template),
       SendEmailStep(:final subject) =>
-        StepVisual(Icons.mail_outline, Tx.petrol, 'Enviar correo', subject),
+        StepVisual(Icons.mail_outline, Tx.petrol, 'Enviar correo', readableEmailTemplate(subject)),
       MoveStageStep(:final stageId) =>
         StepVisual(Icons.swap_horiz, Tx.brass, 'Mover a etapa', _stage(p, stageId)),
     };
@@ -53,7 +54,7 @@ StepVisual stepVisual(AutomationStep s, Pipeline? p) => switch (s) {
 enum StepType {
   wait('Esperar', Icons.schedule),
   condition('Continuar solo si sigue en una etapa', Icons.alt_route),
-  whatsapp('Enviar WhatsApp', Icons.chat_outlined),
+  whatsapp('Preparar WhatsApp', Icons.chat_outlined),
   email('Enviar correo', Icons.mail_outline),
   move('Mover a etapa', Icons.swap_horiz);
 

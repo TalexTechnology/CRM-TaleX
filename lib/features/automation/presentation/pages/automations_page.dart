@@ -58,11 +58,18 @@ class _Loaded extends StatelessWidget {
                 children: [
                   Text('Automatizaciones', style: t.headlineMedium),
                   const SizedBox(height: 6),
-                  Text('Reglas que actúan solas cuando una oportunidad cambia.', style: t.bodyMedium),
+                  Text(
+                    bloc.previewEmails
+                        ? 'Simulación de correo activa. Revisa el mensaje en Ejecuciones.'
+                        : 'Reglas que actúan solas cuando una oportunidad cambia.',
+                    style: t.bodyMedium,
+                  ),
                 ],
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Tooltip(
                     message: 'Para probar: cada minuto de espera dura un segundo.',
@@ -77,7 +84,19 @@ class _Loaded extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  PopupMenuButton<int>(
+                    tooltip: 'Plantillas de prueba',
+                    onSelected: (minutes) =>
+                        bloc.add(AutomationCreated(testDelayMinutes: minutes)),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 0, child: Text('Correo inmediato')),
+                      PopupMenuItem(value: 1, child: Text('Correo tras un minuto')),
+                    ],
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Text('Plantillas de prueba'),
+                    ),
+                  ),
                   FilledButton.icon(
                     onPressed: () => bloc.add(const AutomationCreated()),
                     icon: const Icon(Icons.add, size: 18),

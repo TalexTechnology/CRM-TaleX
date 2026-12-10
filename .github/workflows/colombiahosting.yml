@@ -1,0 +1,80 @@
+name: Web de TaleX CRM en ColombiaHosting
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: colombiahosting-${{ github.ref }}
+
+jobs:
+  build:
+    name: Compilar Flutter web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+      - run: flutter pub get
+      - run: dart run build_runner build
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: flutter-web
+          path: build/web/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Publicar en ColombiaHosting
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: colombiahosting
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: flutter-web
+          path: site
+      - name: Instalar cliente FTPS
+        run: sudo apt-get update && sudo apt-get install -y lftp
+      - name: Subir archivos web
+        env:
+          FTP_HOST: ${{ vars.COLOMBIAHOSTING_FTP_HOST }}
+          FTP_DIRECTORY: ${{ vars.COLOMBIAHOSTING_FTP_DIRECTORY }}
+          FTP_USER: ${{ secrets.COLOMBIAHOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.COLOMBIAHOSTING_FTP_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$FTP_HOST" =~ ^[a-zA-Z0-9.-]+$ || ! "$FTP_DIRECTORY" =~ ^/[a-zA-Z0-9._/-]*$ || -z "$FTP_USER" || -z "$LFTP_PASSWORD" ]]; then
+            echo "::error::Configura el servidor, la ruta y las credenciales FTPS del entorno colombiahosting."
+            exit 1
+          fi
+
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$GITHUB_SHA" != "$main_sha" ]]; then
+            echo "main ya tiene una revisión más reciente. Se omite esta publicación."
+            exit 0
+          fi
+
+          lftp --env-password -u "$FTP_USER" "ftp://$FTP_HOST" <<LFTP
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ssl:verify-certificate yes
+          set net:max-retries 2
+          cd "$FTP_DIRECTORY"
+          mirror --reverse --transfer-all site/ ./
+          bye
+          LFTP

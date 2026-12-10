@@ -523,3 +523,11 @@ mutation AcceptInvitation($workspaceId: UUID!, $role: MemberRole!, $displayName:
   workspaceMember_upsert(data: { workspaceId: $workspaceId, userId_expr: "auth.uid", role: $role })
   invitation_deleteMany(where: { workspaceId: { eq: $workspaceId }, email: { eq_expr: "auth.token.email" } })
 }
+
+mutation SetMyRescheduleEmailContent($content: String) @auth(level: USER) {
+  user_update(key: { id_expr: "auth.uid" }, data: { rescheduleEmailContent: $content })
+}
+
+mutation SetMyRecontactEmailContent($content: String) @auth(level: USER) {
+  user_update(key: { id_expr: "auth.uid" }, data: { recontactEmailContent: $content })
+}

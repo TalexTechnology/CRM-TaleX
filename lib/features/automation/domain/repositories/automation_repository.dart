@@ -16,8 +16,13 @@ abstract interface class AutomationRunRepository {
   Future<AutomationRun> save(AutomationRun run);
 }
 
-/// Salida de mensajes. Implementaciones: WhatsApp Cloud API, Twilio, SMTP…
+/// Salida de correo de las automatizaciones.
 abstract interface class MessagingGateway {
-  Future<void> sendWhatsApp({required String phone, required String text});
-  Future<void> sendEmail({required String to, required String subject, required String body});
+  Future<void> sendEmail({
+    required String opportunityId,
+    required String from,
+    required String to,
+    required String subject,
+    required String body,
+  });
 }

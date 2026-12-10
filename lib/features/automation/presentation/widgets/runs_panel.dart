@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/automation_run.dart';
+import '../../domain/entities/whatsapp_draft.dart';
 import '../bloc/automations_bloc.dart';
 
 /// Ejecuciones de la regla seleccionada, en vivo.
@@ -64,6 +66,44 @@ class _RunTile extends StatelessWidget {
         RunStatus.failed => Tx.crimson,
       };
 
+  void _showDetails(BuildContext context) {
+    final bloc = context.read<AutomationsBloc>();
+    showDialog<void>(
+      context: context,
+      builder: (_) => BlocSelector<AutomationsBloc, AutomationsState, AutomationRun>(
+        bloc: bloc,
+        selector: (state) => state is AutomationsLoaded
+            ? state.runs.where((item) => item.id == run.id).firstOrNull ?? run
+            : run,
+        builder: (context, current) => AlertDialog(
+          title: Text('Ejecución de ${current.contactName}'),
+          scrollable: true,
+          content: SizedBox(
+            width: 540,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(current.status.label, style: Theme.of(context).textTheme.titleSmall),
+                if (current.status == RunStatus.waiting && current.resumeAt != null)
+                  _Countdown(until: current.resumeAt!),
+                const Divider(height: 24),
+                for (final entry in current.log)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _RunLogItem(entry: entry),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -116,9 +156,51 @@ class _RunTile extends StatelessWidget {
             _Countdown(until: run.resumeAt!)
           else if (last != null)
             Text(last.text, style: t.bodySmall),
-          Text(formatStamp(run.startedAt), style: t.bodySmall?.copyWith(fontSize: 11.5)),
+          if (run.log.isNotEmpty)
+            TextButton(
+              onPressed: () => _showDetails(context),
+              child: const Text('Ver detalle'),
+            ),
+          Text(formatStamp(run.startedAt.toLocal()), style: t.bodySmall?.copyWith(fontSize: 11.5)),
         ],
       ),
+    );
+  }
+}
+
+class _RunLogItem extends StatelessWidget {
+  const _RunLogItem({required this.entry});
+
+  final RunLogEntry entry;
+
+  Future<void> _openWhatsApp(BuildContext context, WhatsAppDraft draft) async {
+    try {
+      if (await launchUrl(draft.uri, webOnlyWindowName: '_blank')) return;
+    } on Exception {
+      // El borrador sigue disponible para copiarlo desde el detalle.
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No se pudo abrir WhatsApp. Puedes copiar el mensaje.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stamp = formatStamp(entry.at.toLocal());
+    final draft = WhatsAppDraft.fromLog(entry.text);
+    if (draft == null) return SelectableText('$stamp · ${entry.text}');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$stamp · Mensaje de WhatsApp preparado'),
+        SelectableText('+${draft.number}\n${draft.message}'),
+        TextButton.icon(
+          onPressed: () => _openWhatsApp(context, draft),
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: const Text('Abrir en WhatsApp'),
+        ),
+      ],
     );
   }
 }
@@ -132,7 +214,13 @@ class _Countdown extends StatefulWidget {
 }
 
 class _CountdownState extends State<_Countdown> {
-  late final Timer _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => setState(() {}));
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -143,7 +231,7 @@ class _CountdownState extends State<_Countdown> {
   @override
   Widget build(BuildContext context) {
     final left = widget.until.difference(DateTime.now());
-    final s = left.isNegative ? 0 : left.inSeconds + 1;
+    final s = left.isNegative ? 0 : (left.inMilliseconds / 1000).ceil();
     final text = s >= 3600
         ? '${s ~/ 3600} h ${(s % 3600) ~/ 60} min'
         : s >= 60
