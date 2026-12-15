@@ -207,6 +207,15 @@ void _registerWorkspaceScoped() {
         logActivity: sl(),
         messaging: sl(),
         previewEmails: const bool.fromEnvironment('AUTOMATION_EMAIL_PREVIEW'),
+        refreshEmailSender: () async {
+          final user = auth.currentUser;
+          if (user == null || user.uid != uid) return;
+          await user.reload();
+          final refreshed = auth.currentUser;
+          if (refreshed != null && refreshed.uid == uid && refreshed.emailVerified) {
+            await refreshed.getIdToken(true);
+          }
+        },
         emailSender: () {
           final user = auth.currentUser;
           final email = user?.email;

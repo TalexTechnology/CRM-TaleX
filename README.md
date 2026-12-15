@@ -12,9 +12,13 @@ flutter test
 
 ## Publicación en ColombiaHosting
 
-GitHub Actions compila la aplicación web en cada PR dirigido a `main`.
-Al hacer push directo a `main` o integrar un PR, publica `build/web` por
-FTPS explícito (puerto 21) después de compilar correctamente.
+Al abrir o actualizar un PR hacia `main`, GitHub Actions compara la versión de
+`pubspec.yaml` y los cambios que se integrarían, y revisa el formato del diff.
+El resumen aparece en GitHub Actions y permite mantener la misma versión.
+
+Al hacer push directo a `main` o integrar un PR, GitHub Actions valida la
+configuración FTPS, compila una sola vez y sube `build/web` por FTPS explícito
+(puerto 21).
 
 En GitHub, crea el entorno `colombiahosting` en **Settings → Environments**
 y configura estos valores:
@@ -123,13 +127,16 @@ agendada en el mensaje.
    }
    ```
 
-   El CRM usa el nombre y correo verificados de la sesión para el remitente y
-   las respuestas. Una cuenta de otro dominio requiere su propia autorización.
-   El servidor comprueba que el destinatario coincida con el contacto de una
-   oportunidad a la que ese usuario tenga acceso.
+   El remitente, la firma y la dirección de respuesta corresponden a quien
+   creó la oportunidad. El servidor verifica esa cuenta en Firebase
+   Authentication. También comprueba que el destinatario coincida con el
+   contacto de una oportunidad a la que tenga acceso quien ejecutó la regla.
 
 3. Con Node.js 22, instala las dependencias mediante `npm ci --prefix functions`.
-   Despliega con `firebase deploy --only functions:sendAutomationEmail`.
+   Publica el conector con `firebase deploy --only dataconnect`. Luego publica
+   la función con `firebase deploy --only functions:sendOpportunityCreatorEmail`.
+   La cuenta de servicio de la función necesita permiso para consultar
+   usuarios en Firebase Authentication.
 4. Abre la versión actualizada del CRM sin el parámetro de simulación e inicia
    sesión con una cuenta verificada del equipo. Activa una regla
    de prueba con un contacto cuyo buzón controles y comprueba la recepción.

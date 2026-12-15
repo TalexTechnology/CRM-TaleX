@@ -33,7 +33,7 @@ class FirebaseMessagingGateway implements MessagingGateway {
     }
     final projectId = _auth.app.options.projectId;
     final response = await http.post(
-      Uri.https('us-central1-$projectId.cloudfunctions.net', '/sendAutomationEmail'),
+      Uri.https('us-central1-$projectId.cloudfunctions.net', '/sendOpportunityCreatorEmail'),
       headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
       body: jsonEncode({
         'data': {
@@ -42,6 +42,7 @@ class FirebaseMessagingGateway implements MessagingGateway {
           'to': to,
           'subject': subject,
           'body': body,
+          'senderTemplateVersion': 1,
         },
       }),
     ).timeout(const Duration(seconds: 35));

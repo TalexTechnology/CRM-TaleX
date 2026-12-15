@@ -1,8 +1,12 @@
+const { initializeApp } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
 const { defineJsonSecret } = require('firebase-functions/params');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const nodemailer = require('nodemailer');
-const { renderEmailHtml } = require('./email_html');
+const { join } = require('node:path');
+const { logoCid, renderEmailHtml } = require('./email_html');
 
+const app = initializeApp();
 const smtp = defineJsonSecret('AUTOMATION_SERVICE_SMTP');
 const uuid = /^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 const emailAddress = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/;
@@ -14,7 +18,7 @@ function isEmail(value) {
     emailAddress.test(value);
 }
 
-async function verifyOpportunityRecipient(request, workspaceId, opportunityId, to) {
+async function getOpportunityCreator(request, workspaceId, opportunityId, to) {
   const connector = process.env.AUTOMATION_CRM_CONNECTOR;
   const appId = process.env.AUTOMATION_CRM_APP_ID;
   const authorization = request.rawRequest?.get('authorization');
@@ -47,13 +51,19 @@ async function verifyOpportunityRecipient(request, workspaceId, opportunityId, t
   } catch {
     throw new HttpsError('unavailable', 'El CRM no pudo comprobar el destinatario.');
   }
-  const email = data?.data?.opportunities?.[0]?.contact?.email?.trim();
+  const opportunity = data?.data?.opportunities?.[0];
+  const email = opportunity?.contact?.email?.trim();
   if (!email || email !== to) {
     throw new HttpsError('permission-denied', 'El correo no coincide con una oportunidad a la que tienes acceso.');
   }
+  const creation = opportunity.creation?.[0];
+  if (!creation?.author?.id || creation.at !== opportunity.createdAt) {
+    throw new HttpsError('failed-precondition', 'No se pudo identificar a quien creó la oportunidad.');
+  }
+  return creation.author.id;
 }
 
-exports.sendAutomationEmail = onCall(
+exports.sendOpportunityCreatorEmail = onCall(
   { region: 'us-central1', secrets: [smtp], timeoutSeconds: 30, maxInstances: 2 },
   async (request) => {
     const identity = request.auth?.token;
@@ -61,8 +71,10 @@ exports.sendAutomationEmail = onCall(
       throw new HttpsError('permission-denied', 'Inicia sesión con un correo verificado.');
     }
 
-    const from = identity.email;
-    const { workspaceId, opportunityId, to, subject, body } = request.data ?? {};
+    const { workspaceId, opportunityId, to, subject, body, senderTemplateVersion } = request.data ?? {};
+    if (senderTemplateVersion !== 1) {
+      throw new HttpsError('failed-precondition', 'Actualiza el CRM para usar el remitente de la oportunidad.');
+    }
     if (typeof workspaceId !== 'string' || !uuid.test(workspaceId) ||
         typeof opportunityId !== 'string' || !uuid.test(opportunityId)) {
       throw new HttpsError('invalid-argument', 'El identificador de la oportunidad o del espacio de trabajo no es válido.');
@@ -86,11 +98,29 @@ exports.sendAutomationEmail = onCall(
         typeof senderDomain !== 'string' || !senderDomain) {
       throw new HttpsError('failed-precondition', 'El servicio de envío del dominio todavía no está configurado.');
     }
-    if (from.split('@')[1].toLowerCase() !== senderDomain.toLowerCase()) {
-      throw new HttpsError('permission-denied', 'El dominio de tu correo aún no está autorizado para enviar.');
+    if (identity.email.split('@')[1].toLowerCase() !== senderDomain.toLowerCase()) {
+      throw new HttpsError('permission-denied', 'El dominio de tu correo aún no está autorizado para ejecutar este envío.');
     }
-    await verifyOpportunityRecipient(request, workspaceId, opportunityId, to);
-    const name = typeof identity.name === 'string' ? identity.name.trim() : '';
+    const creatorId = await getOpportunityCreator(request, workspaceId, opportunityId, to);
+    let creator;
+    try {
+      creator = await getAuth(app).getUser(creatorId);
+    } catch (error) {
+      if (error.code !== 'auth/user-not-found') {
+        throw new HttpsError('unavailable', 'El CRM no pudo comprobar la cuenta de quien creó la oportunidad.');
+      }
+    }
+    if (!creator || creator.disabled || !creator.emailVerified || !isEmail(creator.email) ||
+        creator.email.split('@')[1].toLowerCase() !== senderDomain.toLowerCase()) {
+      throw new HttpsError('failed-precondition', 'Quien creó la oportunidad debe tener un correo corporativo verificado.');
+    }
+    const from = creator.email;
+    const name = creator.displayName?.replace(/[\r\n]+/g, ' ').trim() || from;
+    const resolvedSubject = subject.replace(/\{\{\s*remitente\s*\}\}/g, () => name);
+    const resolvedBody = body.replace(/\{\{\s*remitente\s*\}\}/g, () => name);
+    if (resolvedSubject.length > 200 || resolvedBody.length > 10000) {
+      throw new HttpsError('invalid-argument', 'El asunto o el mensaje supera el límite después de incluir al remitente.');
+    }
     if (typeof host !== 'string' || !host || ![465, 587].includes(port)) {
       throw new HttpsError('failed-precondition', 'La configuración SMTP del CRM está incompleta.');
     }
@@ -109,12 +139,17 @@ exports.sendAutomationEmail = onCall(
     let result;
     try {
       result = await transport.sendMail({
-        from: { name: name ? `${name} · TaleX` : 'TaleX', address: from },
+        from: { name: `${name} · TaleX`, address: from },
         replyTo: from,
         to,
-        subject,
-        text: body,
-        html: renderEmailHtml(subject, body),
+        subject: resolvedSubject,
+        text: resolvedBody,
+        html: renderEmailHtml(resolvedSubject, resolvedBody),
+        attachments: [{
+          filename: 'talex-logo.png',
+          path: join(__dirname, 'assets', 'talex-email-logo.png'),
+          cid: logoCid,
+        }],
       });
     } catch {
       throw new HttpsError('unavailable', 'El servidor SMTP no confirmó el envío.');

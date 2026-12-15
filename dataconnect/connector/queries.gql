@@ -72,6 +72,14 @@ query GetOpportunity($workspaceId: UUID!, $id: UUID!) @auth(level: USER) {
     limit: 1
   ) {
     ...OpportunityFields
+    creation: opportunityActivities_on_opportunity(
+      where: { type: { eq: CREATED } }
+      orderBy: { at: ASC }
+      limit: 1
+    ) {
+      at
+      author { id }
+    }
   }
 }
 

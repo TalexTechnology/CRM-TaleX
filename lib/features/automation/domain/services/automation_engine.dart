@@ -31,6 +31,7 @@ class AutomationEngine {
     required LogActivity logActivity,
     required MessagingGateway messaging,
     this.emailSender,
+    this.refreshEmailSender,
     this.previewEmails = false,
   })  : _bus = bus,
         _automations = automations,
@@ -50,6 +51,7 @@ class AutomationEngine {
   final LogActivity _logActivity;
   final MessagingGateway _messaging;
   final ({String email, String name})? Function()? emailSender;
+  final Future<void> Function()? refreshEmailSender;
   final bool previewEmails;
 
   /// Límite de reglas encadenadas. Corta bucles A → B → A.
@@ -240,16 +242,23 @@ class AutomationEngine {
           throw const ValidationFailure('Revisa el asunto, el cuerpo y las variables del correo.');
         }
         if (_sub == null) return false;
-        final sender = emailSender?.call();
+        var sender = emailSender?.call();
+        if (sender == null && refreshEmailSender != null) {
+          await refreshEmailSender!();
+          if (_sub == null || !(await _runs.getById(run.id)).status.isLive) return false;
+          sender = emailSender?.call();
+        }
         if (sender == null) {
           throw const ValidationFailure('Inicia sesión con un correo verificado para enviar.');
         }
-        final s = renderTemplate(subject, opp, pipeline, senderName: sender.name).trim();
+        // El servidor resuelve el nombre a partir del registro de creación.
+        const senderPlaceholder = '{{remitente}}';
+        final s = renderTemplate(subject, opp, pipeline, senderName: senderPlaceholder).trim();
         final message = renderEmailBody(
           body,
           opp,
           pipeline,
-          senderName: sender.name,
+          senderName: senderPlaceholder,
         ).trim();
         if (!isEmailTemplateValid(s, message)) {
           throw const ValidationFailure('El asunto o el cuerpo quedaron incompletos al sustituir las variables.');
@@ -257,8 +266,10 @@ class AutomationEngine {
         if (previewEmails) {
           await save(run.note(
             i,
-            'Simulación de correo (sin envío)\nDe: ${sender.name} · TaleX <${sender.email}>\n'
-            'Para: ${opp.contact.name} <$to>\nAsunto: $s\n\n$message',
+            'Simulación de correo (sin envío)\nDe: Quien creó la oportunidad\n'
+            'Para: ${opp.contact.name} <$to>\n'
+            'Asunto: ${s.replaceAll(senderPlaceholder, 'Nombre de quien creó la oportunidad')}\n\n'
+            "${message.replaceAll(senderPlaceholder, 'Nombre de quien creó la oportunidad')}",
           ));
           return true;
         }
