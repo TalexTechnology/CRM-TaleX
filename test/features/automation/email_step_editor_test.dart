@@ -105,51 +105,79 @@ void main() {
     expect(body, startsWith('Hola Laura Gómez,'));
   });
 
-  testWidgets('Personaliza y restaura solo el contenido de la plantilla', (tester) async {
-    final preferences = _Preferences();
-    const original = SendEmailStep(id: 'email', subject: rescheduleEmailSubject, body: rescheduleEmailBody);
+  testWidgets('Edita el asunto y el mensaje directamente sin cambiar la plantilla personal', (tester) async {
+    final preferences = _Preferences()
+      ..contents[EmailPreset.reschedule] = 'Mensaje guardado';
+    AutomationStep? result;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Builder(builder: (context) => TextButton(
-          onPressed: () => showStepEditor(
-            context,
-            step: original,
-            pipeline: pipeline,
-            senderName: 'Gabriel Ramírez',
-            contacts: Stream.value([contact]),
-            emailPreferences: preferences,
-          ),
+          onPressed: () async {
+            result = await showStepEditor(
+              context,
+              step: const SendEmailStep(id: 'email', subject: rescheduleEmailSubject, body: rescheduleEmailBody),
+              pipeline: pipeline,
+              contacts: Stream.value([contact]),
+              emailPreferences: preferences,
+              usePersonalDefault: true,
+            );
+          },
           child: const Text('Editar'),
         )),
       ),
     ));
     await tester.tap(find.text('Editar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Personalizar mi mensaje'));
-    await tester.pumpAndSettle();
-    final personalDialog = find.byType(AlertDialog).last;
-    await tester.enterText(
-      find.descendant(of: personalDialog, matching: find.byType(TextField)),
-      '¿Tienes tiempo para retomar la reunión?',
-    );
-    await tester.tap(find.text('Guardar mi mensaje'));
-    await tester.pumpAndSettle();
-    expect(preferences.contents, {EmailPreset.reschedule: '¿Tienes tiempo para retomar la reunión?'});
-    final preview = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
-    expect(preview, contains('Asunto: $rescheduleEmailSubject'));
-    expect(preview, contains('Reunión prevista:'));
-    expect(preview, contains('¿Tienes tiempo para retomar la reunión?'));
-    expect(preview, contains('Gabriel Ramírez'));
-    expect(original.body, rescheduleEmailBody);
 
-    await tester.tap(find.text('Personalizar mi mensaje'));
+    expect(find.text('Personalizar mi mensaje'), findsNothing);
+    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, contains('Mensaje guardado'));
+    await tester.enterText(find.byType(TextField).first, 'Nuevo asunto');
+    await tester.enterText(find.byType(TextField).last, 'Nuevo mensaje para «Empresa»');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Restaurar mensaje predeterminado'));
+
+    final preview = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    expect(preview, contains('Asunto: Nuevo asunto'));
+    expect(preview, contains('Nuevo mensaje para Estudio Norte'));
+
+    await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Guardar mi mensaje'));
+    expect(result, const SendEmailStep(
+      id: 'email',
+      subject: 'Nuevo asunto',
+      body: 'Nuevo mensaje para {{empresa}}',
+    ));
+    expect(preferences.contents, {EmailPreset.reschedule: 'Mensaje guardado'});
+  });
+
+  testWidgets('WhatsApp actualiza la vista previa con los datos del contacto', (tester) async {
+    AutomationStep? result;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(builder: (context) => TextButton(
+          onPressed: () async {
+            result = await showStepEditor(
+              context,
+              step: const SendWhatsAppStep(id: 'wa', template: 'Hola {{nombre}}'),
+              pipeline: pipeline,
+              contacts: Stream.value([contact]),
+            );
+          },
+          child: const Text('Editar'),
+        )),
+      ),
+    ));
+    await tester.tap(find.text('Editar'));
     await tester.pumpAndSettle();
-    expect(preferences.contents, isEmpty);
-    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data,
-        contains('Vi que no pudiste asistir'));
+
+    expect(find.text('Vista previa de WhatsApp'), findsOneWidget);
+    expect(find.text('Asunto'), findsNothing);
+    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, 'Hola Laura');
+    await tester.enterText(find.byType(TextField), 'Hola {{nombre_completo}}');
+    await tester.pumpAndSettle();
+    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, 'Hola Laura Gómez');
+
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(result, const SendWhatsAppStep(id: 'wa', template: 'Hola {{nombre_completo}}'));
   });
 }

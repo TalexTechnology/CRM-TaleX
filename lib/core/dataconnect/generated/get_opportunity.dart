@@ -32,6 +32,7 @@ class GetOpportunityOpportunities {
   final GetOpportunityOpportunitiesOwner? owner;
   final GetOpportunityOpportunitiesContact contact;
   final List<GetOpportunityOpportunitiesOpportunityActivitiesOnOpportunity> opportunityActivities_on_opportunity;
+  final List<GetOpportunityOpportunitiesCreation> creation;
   GetOpportunityOpportunities.fromJson(dynamic json):
   
   id = nativeFromJson<String>(json['id']),
@@ -47,6 +48,9 @@ class GetOpportunityOpportunities {
   contact = GetOpportunityOpportunitiesContact.fromJson(json['contact']),
   opportunityActivities_on_opportunity = (json['opportunityActivities_on_opportunity'] as List<dynamic>)
         .map((e) => GetOpportunityOpportunitiesOpportunityActivitiesOnOpportunity.fromJson(e))
+        .toList(),
+  creation = (json['creation'] as List<dynamic>)
+        .map((e) => GetOpportunityOpportunitiesCreation.fromJson(e))
         .toList();
   @override
   bool operator ==(Object other) {
@@ -69,11 +73,12 @@ class GetOpportunityOpportunities {
     stageChangedAt == otherTyped.stageChangedAt && 
     owner == otherTyped.owner && 
     contact == otherTyped.contact && 
-    opportunityActivities_on_opportunity == otherTyped.opportunityActivities_on_opportunity;
+    opportunityActivities_on_opportunity == otherTyped.opportunityActivities_on_opportunity &&
+    creation == otherTyped.creation;
     
   }
   @override
-  int get hashCode => Object.hashAll([id.hashCode, pipelineId.hashCode, stageId.hashCode, value.hashCode, currency.hashCode, scheduledAt.hashCode, notes.hashCode, createdAt.hashCode, stageChangedAt.hashCode, owner.hashCode, contact.hashCode, opportunityActivities_on_opportunity.hashCode]);
+  int get hashCode => Object.hashAll([id.hashCode, pipelineId.hashCode, stageId.hashCode, value.hashCode, currency.hashCode, scheduledAt.hashCode, notes.hashCode, createdAt.hashCode, stageChangedAt.hashCode, owner.hashCode, contact.hashCode, opportunityActivities_on_opportunity.hashCode, creation.hashCode]);
   
 
   Map<String, dynamic> toJson() {
@@ -94,6 +99,7 @@ class GetOpportunityOpportunities {
     }
     json['contact'] = contact.toJson();
     json['opportunityActivities_on_opportunity'] = opportunityActivities_on_opportunity.map((e) => e.toJson()).toList();
+    json['creation'] = creation.map((e) => e.toJson()).toList();
     return json;
   }
 
@@ -110,6 +116,7 @@ class GetOpportunityOpportunities {
     this.owner,
     required this.contact,
     required this.opportunityActivities_on_opportunity,
+    required this.creation,
   });
 }
 
@@ -262,6 +269,81 @@ class GetOpportunityOpportunitiesOpportunityActivitiesOnOpportunity {
     required this.type,
     required this.text,
     this.automationName,
+  });
+}
+
+@immutable
+class GetOpportunityOpportunitiesCreation {
+  final Timestamp at;
+  final GetOpportunityOpportunitiesCreationAuthor? author;
+  GetOpportunityOpportunitiesCreation.fromJson(dynamic json):
+
+  at = Timestamp.fromJson(json['at']),
+  author = json['author'] == null ? null : GetOpportunityOpportunitiesCreationAuthor.fromJson(json['author']);
+  @override
+  bool operator ==(Object other) {
+    if(identical(this, other)) {
+      return true;
+    }
+    if(other.runtimeType != runtimeType) {
+      return false;
+    }
+
+    final GetOpportunityOpportunitiesCreation otherTyped = other as GetOpportunityOpportunitiesCreation;
+    return at == otherTyped.at &&
+    author == otherTyped.author;
+
+  }
+  @override
+  int get hashCode => Object.hashAll([at.hashCode, author.hashCode]);
+
+
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> json = {};
+    json['at'] = at.toJson();
+    if (author != null) {
+      json['author'] = author!.toJson();
+    }
+    return json;
+  }
+
+  GetOpportunityOpportunitiesCreation({
+    required this.at,
+    this.author,
+  });
+}
+
+@immutable
+class GetOpportunityOpportunitiesCreationAuthor {
+  final String id;
+  GetOpportunityOpportunitiesCreationAuthor.fromJson(dynamic json):
+
+  id = nativeFromJson<String>(json['id']);
+  @override
+  bool operator ==(Object other) {
+    if(identical(this, other)) {
+      return true;
+    }
+    if(other.runtimeType != runtimeType) {
+      return false;
+    }
+
+    final GetOpportunityOpportunitiesCreationAuthor otherTyped = other as GetOpportunityOpportunitiesCreationAuthor;
+    return id == otherTyped.id;
+
+  }
+  @override
+  int get hashCode => id.hashCode;
+
+
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> json = {};
+    json['id'] = nativeToJson<String>(id);
+    return json;
+  }
+
+  GetOpportunityOpportunitiesCreationAuthor({
+    required this.id,
   });
 }
 

@@ -70,8 +70,7 @@ class AutomationsBloc extends Bloc<AutomationsEvent, AutomationsState> {
   final EmailTemplatePreferences emailPreferences;
 
   bool get previewEmails => _engine.previewEmails;
-  String? get emailSenderName => _engine.emailSender?.call()?.name;
-  Stream<List<Opportunity>> watchEmailContacts(String pipelineId) => _watchOpportunities(pipelineId);
+  Stream<List<Opportunity>> watchPreviewContacts(String pipelineId) => _watchOpportunities(pipelineId);
 
   final _subs = <StreamSubscription<Object?>>[];
   List<Automation>? _automations;

@@ -163,28 +163,6 @@ class _StepEditorState extends State<_StepEditor> {
     _text.text = readableEmailTemplate(preset.bodyWith(_personalContents[preset]));
   }
 
-  Future<void> _personalizeEmail() async {
-    final preset = _emailType.preset;
-    final preferences = widget.emailPreferences;
-    if (preset == null || preferences == null) return;
-    final updated = await showDialog<({String? content})>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _PersonalEmailDialog(
-        preset: preset,
-        savedContent: _personalContents[preset],
-        preferences: preferences,
-      ),
-    );
-    if (!mounted || updated == null) return;
-    if (updated.content case final content?) {
-      _personalContents[preset] = content;
-    } else {
-      _personalContents.remove(preset);
-    }
-    _setEmailType(_emailType);
-  }
-
   void _markEmailAsCustom() {
     if (_emailType != _EmailType.custom) {
       setState(() => _emailType = _EmailType.custom);
@@ -231,14 +209,14 @@ class _StepEditorState extends State<_StepEditor> {
     return SendEmailStep(id: s.id, subject: subject, body: body);
   }
 
-  Widget _emailPreview(BuildContext context) => StreamBuilder<List<Opportunity>>(
+  Widget _messagePreview(BuildContext context) => StreamBuilder<List<Opportunity>>(
     stream: widget.contacts,
     builder: (_, snapshot) {
       final contacts = snapshot.data ?? const [];
       final selected = contacts.where((o) => o.id == _previewContactId).firstOrNull ??
           contacts.firstOrNull;
       final pipeline = widget.pipeline;
-      final sender = widget.senderName ?? 'Tu nombre';
+      final sender = widget.senderName ?? 'Nombre de quien creó la oportunidad';
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -249,14 +227,17 @@ class _StepEditorState extends State<_StepEditor> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Vista previa del correo', style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              s is SendEmailStep ? 'Vista previa del correo' : 'Vista previa de WhatsApp',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: 12),
             if (selected == null || pipeline == null)
               Text(snapshot.hasError
                   ? 'No se pudieron cargar los contactos.'
                   : snapshot.connectionState == ConnectionState.waiting
                       ? 'Cargando contactos…'
-                      : 'Agrega una oportunidad al pipeline para previsualizar el correo.')
+                      : 'Agrega una oportunidad al pipeline para ver la vista previa.')
             else ...[
               FieldLabel(
                 'Contacto para la vista previa',
@@ -275,8 +256,14 @@ class _StepEditorState extends State<_StepEditor> {
               ),
               const Divider(),
               ListenableBuilder(
-                listenable: Listenable.merge([_subject, _text]),
+                listenable: s is SendEmailStep ? Listenable.merge([_subject, _text]) : _text,
                 builder: (_, _) {
+                  if (s is SendWhatsAppStep) {
+                    final message = renderTemplate(_text.text.trim(), selected, pipeline).trim();
+                    return message.isEmpty
+                        ? const Text('Escribe un mensaje.')
+                        : SelectableText(message);
+                  }
                   final draft = _buildEmail();
                   if (draft == null) return const Text('Completa el asunto y el mensaje.');
                   final subject = renderTemplate(draft.subject, selected, pipeline, senderName: sender);
@@ -296,11 +283,7 @@ class _StepEditorState extends State<_StepEditor> {
     },
   );
 
-  Widget _emailEditor(BuildContext context, {required bool wide}) {
-    final fields = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
+  List<Widget> _emailFields() => [
         FieldLabel(
           'Tipo de correo',
           child: DropdownButton<_EmailType>(
@@ -317,15 +300,6 @@ class _StepEditorState extends State<_StepEditor> {
           TextButton(
             onPressed: _loadEmailPreferences,
             child: const Text('No se cargaron tus plantillas. Reintentar'),
-          )
-        else if (widget.emailPreferences != null && !_loadingPreferences && _emailType.preset != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _personalizeEmail,
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Personalizar mi mensaje'),
-            ),
           ),
         const SizedBox(height: 14),
         FieldLabel('Asunto', child: TextField(
@@ -333,17 +307,36 @@ class _StepEditorState extends State<_StepEditor> {
           onChanged: (_) => _markEmailAsCustom(),
         )),
         const SizedBox(height: 14),
-        FieldLabel('Mensaje', child: TextField(
-          controller: _text,
-          minLines: 4,
-          maxLines: 8,
-          onChanged: (_) => _markEmailAsCustom(),
-        )),
+      ];
+
+  Widget _messageEditor(BuildContext context, {required bool wide}) {
+    final fields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (s is SendEmailStep) ..._emailFields(),
+        FieldLabel(
+          'Mensaje',
+          child: TextField(
+            controller: _text,
+            minLines: 4,
+            maxLines: 8,
+            onChanged: s is SendEmailStep ? (_) => _markEmailAsCustom() : null,
+          ),
+        ),
         const SizedBox(height: 10),
         _variables(_text),
+        if (s is SendWhatsAppStep) ...[
+          const SizedBox(height: 14),
+          const Text(
+            'Guarda el número de WhatsApp del contacto con el código de país, '
+            'por ejemplo +57. Luego abre el mensaje desde Ejecuciones y envíalo '
+            'con la cuenta que tengas abierta en WhatsApp.',
+          ),
+        ],
       ],
     );
-    final preview = _emailPreview(context);
+    final preview = _messagePreview(context);
     if (wide) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -398,7 +391,8 @@ class _StepEditorState extends State<_StepEditor> {
   @override
   Widget build(BuildContext context) {
     final v = stepVisual(s, widget.pipeline);
-    final wideEmail = s is SendEmailStep && MediaQuery.sizeOf(context).width >= 950;
+    final wideMessage = (s is SendEmailStep || s is SendWhatsAppStep) &&
+        MediaQuery.sizeOf(context).width >= 950;
     final body = switch (s) {
       WaitStep() => Row(
           children: [
@@ -429,23 +423,7 @@ class _StepEditorState extends State<_StepEditor> {
           child: _stagePicker(),
         ),
       MoveStageStep() => FieldLabel('Etapa destino', child: _stagePicker()),
-      SendWhatsAppStep() => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Guarda el número de WhatsApp del contacto con el código de país, '
-              'por ejemplo +57. Luego abre el mensaje desde Ejecuciones y envíalo '
-              'con la cuenta que tengas abierta en WhatsApp.',
-            ),
-            const SizedBox(height: 10),
-            FieldLabel('Mensaje',
-                child: TextField(controller: _text, autofocus: true, minLines: 4, maxLines: 8)),
-            const SizedBox(height: 10),
-            _variables(_text),
-          ],
-        ),
-      SendEmailStep() => _emailEditor(context, wide: wideEmail),
+      SendWhatsAppStep() || SendEmailStep() => _messageEditor(context, wide: wideMessage),
     };
 
     return AlertDialog(
@@ -456,7 +434,7 @@ class _StepEditorState extends State<_StepEditor> {
           Text(v.kind),
         ],
       ),
-      content: SizedBox(width: wideEmail ? 830 : 480, child: body),
+      content: SizedBox(width: wideMessage ? 830 : 480, child: body),
       scrollable: true,
       actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       actions: [
@@ -465,110 +443,6 @@ class _StepEditorState extends State<_StepEditor> {
       ],
     );
   }
-}
-
-class _PersonalEmailDialog extends StatefulWidget {
-  const _PersonalEmailDialog({
-    required this.preset,
-    required this.savedContent,
-    required this.preferences,
-  });
-
-  final EmailPreset preset;
-  final String? savedContent;
-  final EmailTemplatePreferences preferences;
-
-  @override
-  State<_PersonalEmailDialog> createState() => _PersonalEmailDialogState();
-}
-
-class _PersonalEmailDialogState extends State<_PersonalEmailDialog> {
-  late final _content = TextEditingController(
-    text: widget.savedContent ?? widget.preset.defaultContent,
-  );
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _content.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final text = _content.text.trim();
-    final preset = widget.preset;
-    if (text.isEmpty || !isEmailTemplateValid(preset.subject, preset.bodyWith(text))) {
-      setState(() => _error = 'Escribe un mensaje válido de hasta 10.000 caracteres.');
-      return;
-    }
-    final content = text == preset.defaultContent ? null : text;
-    setState(() {
-      _error = null;
-      _saving = true;
-    });
-    try {
-      await widget.preferences.save(preset, content);
-      if (mounted) Navigator.pop(context, (content: content));
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'No se pudo guardar tu mensaje. Intenta de nuevo.';
-        _saving = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: AlertDialog(
-      title: Text('Personalizar mi mensaje · ${widget.preset.label}'),
-      scrollable: true,
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Este texto se guarda en tu cuenta. El CRM añade el saludo, los datos de la cita y tu firma cuando corresponda.'),
-            const SizedBox(height: 14),
-            FieldLabel(
-              'Contenido del mensaje',
-              child: TextField(
-                controller: _content,
-                enabled: !_saving,
-                autofocus: true,
-                minLines: 5,
-                maxLines: 9,
-                decoration: InputDecoration(errorText: _error),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: _saving ? null : () {
-                  _content.text = widget.preset.defaultContent;
-                  setState(() => _error = null);
-                },
-                child: const Text('Restaurar mensaje predeterminado'),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Guardando…' : 'Guardar mi mensaje'),
-        ),
-      ],
-    ),
-  );
 }
 
 class _TriggerEditor extends StatefulWidget {
