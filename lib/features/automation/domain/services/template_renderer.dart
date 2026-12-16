@@ -14,7 +14,7 @@ const templateVariables = {
 
 const emailTemplateVariables = {
   ...templateVariables,
-  'remitente': 'Tu nombre',
+  'remitente': 'Nombre de quien creó la oportunidad',
 };
 
 const defaultEmailSubject = '¿Retomamos la conversación?';

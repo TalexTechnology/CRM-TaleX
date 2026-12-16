@@ -50,13 +50,12 @@ class FlowCanvas extends StatelessWidget {
       context,
       step: step,
       pipeline: p,
-      senderName: context.read<AutomationsBloc>().emailSenderName,
       emailPreferences: step is SendEmailStep
           ? context.read<AutomationsBloc>().emailPreferences
           : null,
       usePersonalDefault: true,
-      contacts: step is SendEmailStep && p != null
-          ? context.read<AutomationsBloc>().watchEmailContacts(p.id)
+      contacts: (step is SendEmailStep || step is SendWhatsAppStep) && p != null
+          ? context.read<AutomationsBloc>().watchPreviewContacts(p.id)
           : null,
     );
     if (edited == null || !context.mounted) return;
@@ -70,12 +69,11 @@ class FlowCanvas extends StatelessWidget {
       context,
       step: step,
       pipeline: pipeline,
-      senderName: context.read<AutomationsBloc>().emailSenderName,
       emailPreferences: step is SendEmailStep
           ? context.read<AutomationsBloc>().emailPreferences
           : null,
-      contacts: step is SendEmailStep && pipeline != null
-          ? context.read<AutomationsBloc>().watchEmailContacts(pipeline.id)
+      contacts: (step is SendEmailStep || step is SendWhatsAppStep) && pipeline != null
+          ? context.read<AutomationsBloc>().watchPreviewContacts(pipeline.id)
           : null,
     );
     if (edited == null || !context.mounted) return;

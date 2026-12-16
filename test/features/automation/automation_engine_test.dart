@@ -38,7 +38,8 @@ void main() {
   late MoveOpportunity move;
   late _SpyGateway gateway;
   late AutomationEngine engine;
-  late ({String email, String name}) signedInSeller;
+  late ({String email, String name})? signedInSeller;
+  late Future<void> Function() refreshEmailSender;
 
   setUpAll(() => initializeDateFormatting('es'));
 
@@ -56,6 +57,7 @@ void main() {
     move = MoveOpportunity(opps, pipelines, bus);
     gateway = _SpyGateway();
     signedInSeller = (email: 'asesora@example.com', name: 'Ana Pruebas');
+    refreshEmailSender = () async {};
     engine = AutomationEngine(
       bus: bus,
       automations: automations,
@@ -66,6 +68,7 @@ void main() {
       logActivity: LogActivity(opps),
       messaging: gateway,
       emailSender: () => signedInSeller,
+      refreshEmailSender: () => refreshEmailSender(),
     )
       ..fastWaits = true
       ..start();
@@ -106,7 +109,7 @@ void main() {
     ));
   }
 
-  test('Envía el correo con el remitente de la sesión y resuelve las variables', () async {
+  test('Autoriza con la sesión y deja el nombre de firma para el servidor', () async {
     await triggerEmail([]);
 
     final run = (await settle()).firstWhere((r) => r.automationId == 'test_email');
@@ -116,8 +119,8 @@ void main() {
     expect(to, 'tomas@innovalabs.co');
     expect(subject, 'Seguimiento con Tomás');
     expect(body, startsWith('Hola Tomás Valencia,'));
-    expect(body, endsWith('Ana Pruebas'));
-    expect(body, isNot(contains('{{')));
+    expect(body, endsWith('{{remitente}}'));
+    expect(body, isNot(contains('{{nombre')));
   });
 
   test('Rechaza un destinatario inválido antes de llamar al servicio', () async {
@@ -130,6 +133,25 @@ void main() {
     final run = (await settle()).firstWhere((r) => r.automationId == 'test_email');
     expect(run.status, RunStatus.failed);
     expect(run.log.last.text, contains('correo válido'));
+    expect(gateway.emails, isEmpty);
+  });
+
+  test('Consulta de nuevo la sesión antes de rechazar una verificación desactualizada', () async {
+    signedInSeller = null;
+    refreshEmailSender = () async {
+      signedInSeller = (email: 'vendedor@talex.com.co', name: 'Vendedor Pruebas');
+    };
+    await triggerEmail([]);
+    expect((await settle()).single.status, RunStatus.completed);
+    expect(gateway.emails.single.$1, 'vendedor@talex.com.co');
+  });
+
+  test('Si Firebase sigue sin verificar al remitente, no envía el correo', () async {
+    signedInSeller = null;
+    await triggerEmail([]);
+    final run = (await settle()).single;
+    expect(run.status, RunStatus.failed);
+    expect(run.log.last.text, contains('correo verificado'));
     expect(gateway.emails, isEmpty);
   });
 
@@ -165,7 +187,7 @@ void main() {
     expect(to, 'tomas@innovalabs.co');
     expect(subject, defaultEmailSubject);
     expect(body, contains('¿Retomamos el proyecto, Tomás?'));
-    expect(body, endsWith('Luis Pruebas'));
+    expect(body, endsWith('{{remitente}}'));
   });
 
   test('Respeta la espera antes del correo y vuelve a comprobar la etapa', () async {

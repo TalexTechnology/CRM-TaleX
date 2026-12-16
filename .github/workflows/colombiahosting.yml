@@ -11,12 +11,64 @@ permissions:
 
 concurrency:
   group: colombiahosting-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    name: Compilar Flutter web
+  review:
+    name: Comparar cambios y versión del PR
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Comparar con main
+        run: |
+          base_version="$(git show HEAD^1:pubspec.yaml | sed -n 's/^version:[[:space:]]*//p')"
+          candidate_version="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)"
+          {
+            echo '### Versión y cambios del PR'
+            echo '~~~text'
+            printf 'Versión en main: %s\n' "${base_version:-sin declarar}"
+            printf 'Versión tras integrar el PR: %s\n\n' "${candidate_version:-sin declarar}"
+            git diff --stat HEAD^1 HEAD
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git diff --check HEAD^1 HEAD
+
+  deploy:
+    name: Compilar y publicar en ColombiaHosting
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: colombiahosting
+    steps:
+      - name: Validar configuración FTPS
+        env:
+          FTP_HOST: ${{ vars.COLOMBIAHOSTING_FTP_HOST }}
+          FTP_DIRECTORY: ${{ vars.COLOMBIAHOSTING_FTP_DIRECTORY }}
+          FTP_USER: ${{ secrets.COLOMBIAHOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.COLOMBIAHOSTING_FTP_PASSWORD }}
+        run: |
+          invalid=0
+          if [[ ! "$FTP_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]; then
+            echo "::error::COLOMBIAHOSTING_FTP_HOST debe contener el nombre del servidor, sin protocolo ni puerto."
+            invalid=1
+          fi
+          if [[ ! "$FTP_DIRECTORY" =~ ^/[a-zA-Z0-9._/-]*$ ]]; then
+            echo "::error::COLOMBIAHOSTING_FTP_DIRECTORY debe ser una ruta absoluta de la cuenta FTPS, como / o /public_html."
+            invalid=1
+          fi
+          if [[ -z "$FTP_USER" ]]; then
+            echo "::error::Falta el secreto COLOMBIAHOSTING_FTP_USER."
+            invalid=1
+          fi
+          if [[ -z "$LFTP_PASSWORD" ]]; then
+            echo "::error::Falta el secreto COLOMBIAHOSTING_FTP_PASSWORD."
+            invalid=1
+          fi
+          exit "$invalid"
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -27,26 +79,6 @@ jobs:
       - run: flutter pub get
       - run: dart run build_runner build
       - run: flutter build web --release
-      - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push'
-        with:
-          name: flutter-web
-          path: build/web/
-          if-no-files-found: error
-          retention-days: 1
-
-  deploy:
-    name: Publicar en ColombiaHosting
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: colombiahosting
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: flutter-web
-          path: site
       - name: Instalar cliente FTPS
         run: sudo apt-get update && sudo apt-get install -y lftp
       - name: Subir archivos web
@@ -57,11 +89,6 @@ jobs:
           LFTP_PASSWORD: ${{ secrets.COLOMBIAHOSTING_FTP_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! "$FTP_HOST" =~ ^[a-zA-Z0-9.-]+$ || ! "$FTP_DIRECTORY" =~ ^/[a-zA-Z0-9._/-]*$ || -z "$FTP_USER" || -z "$LFTP_PASSWORD" ]]; then
-            echo "::error::Configura el servidor, la ruta y las credenciales FTPS del entorno colombiahosting."
-            exit 1
-          fi
-
           main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
           if [[ "$GITHUB_SHA" != "$main_sha" ]]; then
             echo "main ya tiene una revisión más reciente. Se omite esta publicación."
@@ -75,6 +102,6 @@ jobs:
           set ssl:verify-certificate yes
           set net:max-retries 2
           cd "$FTP_DIRECTORY"
-          mirror --reverse --transfer-all site/ ./
+          mirror --reverse --transfer-all build/web/ ./
           bye
           LFTP
